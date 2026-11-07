@@ -126,3 +126,11 @@ func TestCacheableLine(t *testing.T) {
 		}
 	}
 }
+
+func TestFindDoesNotTakeRowNumbers(t *testing.T) {
+	listed(t, "note", []string{"aaa"}, []string{"First"})
+	got, err := pickRows([]string{"find", "1"})
+	if err != nil || got[1] != "1" {
+		t.Fatalf("got %v, %v", got, err)
+	}
+}

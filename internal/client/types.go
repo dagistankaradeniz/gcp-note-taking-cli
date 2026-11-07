@@ -383,3 +383,11 @@ type Organization struct {
 	SsoStatus       string         `json:"sso_status"`
 	Alerts          []OrgAlert     `json:"alerts"`
 }
+
+// LookupResponse mirrors GET /v1/lookup/{id} (v1_lookup.py). Title is nil
+// on a Zero-Knowledge account.
+type LookupResponse struct {
+	Kind  string  `json:"kind"`
+	ID    string  `json:"id"`
+	Title *string `json:"title"`
+}

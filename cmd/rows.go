@@ -75,8 +75,8 @@ func forgetRows() {
 func kindOf(c *cobra.Command) string {
 	words := strings.Fields(c.CommandPath())[1:]
 	switch {
-	case len(words) == 0:
-		return ""
+	case len(words) == 0 || words[0] == "find":
+		return "" // find takes any id, so a row number can't stand in for one
 	case len(words) > 1 && words[0] == "note" && words[1] == "attachment":
 		return "attachment"
 	case len(words) > 1 && words[0] == "task" && words[1] == "category":
