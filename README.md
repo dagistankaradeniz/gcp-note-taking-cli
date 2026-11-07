@@ -31,6 +31,7 @@ quillink note lock <id>                # password-protect a note (Plus plan+), p
 quillink note unlock <id>              # reveal a password-protected note, prompts for a masked password
 quillink note delete <id>              # shows the note and asks you to confirm; also asks for the password if it's locked
 
+quillink search "query"                # searches notes, tasks and canvases at once; --kind and --limit narrow it
 quillink find <id>                     # shows a note, canvas, task or folder when you only have its id
 
 quillink tag list --counts             # every tag with its note/canvas counts

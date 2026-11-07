@@ -384,6 +384,25 @@ type Organization struct {
 	Alerts          []OrgAlert     `json:"alerts"`
 }
 
+// SearchResponse mirrors GET /v1/search (v1_search.py).
+type SearchResponse struct {
+	Results  []SearchResult `json:"results"`
+	Searched []string       `json:"searched"`
+	HasMore  bool           `json:"has_more"`
+}
+
+// SearchResult is one match. DueAt and Completed are set on tasks only.
+type SearchResult struct {
+	Kind      string   `json:"kind"`
+	ID        string   `json:"id"`
+	Title     string   `json:"title"`
+	Snippet   *string  `json:"snippet"`
+	Tags      []string `json:"tags"`
+	UpdatedAt string   `json:"updated_at"`
+	DueAt     *string  `json:"due_at"`
+	Completed *bool    `json:"completed"`
+}
+
 // LookupResponse mirrors GET /v1/lookup/{id} (v1_lookup.py). Title is nil
 // on a Zero-Knowledge account.
 type LookupResponse struct {
