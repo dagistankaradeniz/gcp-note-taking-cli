@@ -38,7 +38,7 @@ func resolveNewPassword() (string, error) {
 		return env, nil
 	}
 	if !isTerminalStdin() {
-		return "", fmt.Errorf("no password provided -- use an interactive terminal, --password-stdin, or QUILLINK_NOTE_PASSWORD")
+		return "", fmt.Errorf("no password provided; use an interactive terminal, --password-stdin, or QUILLINK_NOTE_PASSWORD")
 	}
 	pw1, err := askSecret("New password")
 	if err != nil {

@@ -10,7 +10,7 @@ var orgMembersCmd = &cobra.Command{
 	Use:   "members",
 	Short: "List your organization's members",
 	Long: "List your organization's members. A plain member sees only their " +
-		"own entry -- other members' emails/names/roles are admin/owner-only " +
+		"own entry; other members' emails/names/roles are admin/owner-only " +
 		"information, scoped server-side the same way as the web app.",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		c := newClient()

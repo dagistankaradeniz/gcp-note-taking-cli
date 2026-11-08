@@ -52,7 +52,7 @@ func resolveVaultPassword() (string, error) {
 		}
 		return pw, nil
 	}
-	return "", fmt.Errorf("no Vault password provided -- use an interactive terminal or --vault-password-stdin")
+	return "", fmt.Errorf("no Vault password provided; use an interactive terminal or --vault-password-stdin")
 }
 
 // resolveVaultKey returns the Vault key: from the session when unlocked
@@ -68,7 +68,7 @@ func resolveVaultKey(c *client.Client) ([]byte, error) {
 		return nil, err
 	}
 	if !status.IsSetup || status.VaultSalt == nil || status.VaultIterations == nil {
-		return nil, fmt.Errorf("your Vault isn't set up -- set it up in the app first")
+		return nil, fmt.Errorf("your Vault isn't set up; set it up in the app first")
 	}
 	password, err := resolveVaultPassword()
 	if err != nil {
@@ -332,7 +332,7 @@ var vaultExportCmd = &cobra.Command{
 		}
 		if vaultExportOut != "-" {
 			if _, err := os.Stat(vaultExportOut); err == nil && !vaultExportForce {
-				return fmt.Errorf("%s already exists -- add --force to overwrite it", vaultExportOut)
+				return fmt.Errorf("%s already exists; add --force to overwrite it", vaultExportOut)
 			}
 		}
 		_, v, err := openVault()
@@ -364,7 +364,7 @@ var vaultExportCmd = &cobra.Command{
 			case strings.HasSuffix(strings.ToLower(vaultExportOut), ".jpg"), strings.HasSuffix(strings.ToLower(vaultExportOut), ".jpeg"):
 				format = "jpeg"
 			default:
-				return fmt.Errorf("can't tell the image format from %q -- add --format png or --format jpeg", vaultExportOut)
+				return fmt.Errorf("can't tell the image format from %q; add --format png or --format jpeg", vaultExportOut)
 			}
 		}
 		palette := canvasrender.LightPalette

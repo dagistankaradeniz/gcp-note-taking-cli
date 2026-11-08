@@ -169,7 +169,7 @@ func rowOf(kind, number string) (listedItem, error) {
 	defer listingsMu.Unlock()
 	l := listings[kind]
 	if l == nil {
-		return listedItem{}, fmt.Errorf("no %s list to pick row %s from -- list them first, or use the id", kind, number)
+		return listedItem{}, fmt.Errorf("no %s list to pick row %s from; list them first, or use the id", kind, number)
 	}
 	n, _ := strconv.Atoi(number)
 	if n > len(l.rows) {

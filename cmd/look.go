@@ -134,5 +134,5 @@ func askSecret(label string) (string, error) {
 // errStdinInSession: the session owns the keyboard, so --*-stdin can't
 // read a piped value there; leaving the flag off asks instead.
 func errStdinInSession(flag string) error {
-	return fmt.Errorf("%s doesn't work inside the session -- leave it off and you'll be asked", flag)
+	return fmt.Errorf("%s doesn't work inside the session; leave it off and you'll be asked", flag)
 }

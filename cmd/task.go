@@ -257,7 +257,7 @@ var taskUpdateCmd = &cobra.Command{
 			body["category_id"] = taskCategory
 		}
 		if len(body) == 0 {
-			return fmt.Errorf("nothing to update -- pass at least one flag (see --help)")
+			return fmt.Errorf("nothing to update; pass at least one flag (see --help)")
 		}
 		c := newClient()
 		dek, err := resolveZkDek(c)

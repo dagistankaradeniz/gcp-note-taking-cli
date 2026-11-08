@@ -79,7 +79,7 @@ func init() {
 	noteListCmd.Flags().IntVar(&noteListLimit, "limit", 50, "max notes to return")
 	noteListCmd.Flags().StringVar(&noteListStartAfter, "start-after", "", "resume listing after this note ID (see has_more/next page hint)")
 	noteListCmd.Flags().StringSliceVar(&noteListTags, "tags", nil, "only notes with these tags (comma-separated; see --match)")
-	noteListCmd.Flags().StringVar(&noteListMatch, "match", "all", "with --tags -- all: every tag; any: at least one")
+	noteListCmd.Flags().StringVar(&noteListMatch, "match", "all", "how --tags match (all: every tag; any: at least one)")
 	noteListCmd.Flags().BoolVar(&noteListIncludeSensitive, "include-sensitive", false, "include masked/sensitive fields unmasked")
 	noteCmd.AddCommand(noteListCmd)
 }

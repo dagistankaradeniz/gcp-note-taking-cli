@@ -27,7 +27,7 @@ get command. Only active items are found: nothing in the trash or the Vault.`,
 			"note": noteGetCmd, "canvas": canvasGetCmd, "task": taskGetCmd, "folder": folderGetCmd,
 		}[item.Kind]
 		if !ok {
-			return fmt.Errorf("%s is a %s, which this version can't show -- update the CLI", item.ID, item.Kind)
+			return fmt.Errorf("%s is a %s, which this version can't show; update the CLI", item.ID, item.Kind)
 		}
 		ui.Notice(os.Stderr, "Found a "+item.Kind)
 		return get.RunE(get, []string{item.ID})

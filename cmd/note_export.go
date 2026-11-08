@@ -38,7 +38,7 @@ var noteExportCmd = &cobra.Command{
 	Long: `Export a single note as a standalone Markdown file, or every active note
 at once with --all (Markdown: one file's worth of "# Title" blocks; NDJSON:
 one full note object per line, for backups/scripting). Writes to stdout by
-default -- redirect or use --out.`,
+default; redirect or use --out.`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if len(args) == 0 && !noteExportAll {
@@ -110,7 +110,7 @@ func exportZk(c *client.Client, dek []byte, args []string) ([]byte, error) {
 			return nil, err
 		}
 		if n.VaultEncrypted {
-			return nil, fmt.Errorf("this note is in the Vault -- use quillink vault export")
+			return nil, fmt.Errorf("this note is in the Vault; use quillink vault export")
 		}
 		decryptNoteZK(dek, &n)
 		if n.Title == zkUnreadableText {
@@ -145,7 +145,7 @@ func exportZk(c *client.Client, dek []byte, args []string) ([]byte, error) {
 			continue
 		}
 		if n.Title == zkUnreadableText {
-			return nil, fmt.Errorf("note %s couldn't be decrypted on this device -- nothing was exported", n.ID)
+			return nil, fmt.Errorf("note %s couldn't be decrypted on this device; nothing was exported", n.ID)
 		}
 		if format == "markdown" {
 			buf.WriteString(noteMarkdown(n, "\n\n---\n\n"))
@@ -165,7 +165,7 @@ func exportZk(c *client.Client, dek []byte, args []string) ([]byte, error) {
 func noteMarkdown(n client.Note, end string) string {
 	title := orDefault(n.Title, "Untitled")
 	if n.Locked || n.NoteEncrypted {
-		return "# " + title + "\n\n_(locked -- password required, not exported)_" + end
+		return "# " + title + "\n\n_(locked, password required, not exported)_" + end
 	}
 	return "# " + title + "\n\n" + notemd.ToMarkdown(n.Body) + end
 }
@@ -175,7 +175,7 @@ func init() {
 	noteExportCmd.Flags().BoolVar(&noteExportAll, "all", false, "export every active note instead of a single note")
 	noteExportCmd.Flags().StringVar(&noteExportFolderID, "folder", "", "--all only: limit to this folder ID")
 	noteExportCmd.Flags().StringSliceVar(&noteExportTags, "tags", nil, "--all only: limit to notes with these tags (comma-separated; see --match)")
-	noteExportCmd.Flags().StringVar(&noteExportMatch, "match", "any", "with --tags -- any: at least one tag; all: every tag")
+	noteExportCmd.Flags().StringVar(&noteExportMatch, "match", "any", "how --tags match (any: at least one tag; all: every tag)")
 	noteExportCmd.Flags().StringVar(&noteExportOut, "out", "", "write to this file instead of stdout")
 	noteCmd.AddCommand(noteExportCmd)
 }

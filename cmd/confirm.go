@@ -18,7 +18,7 @@ import (
 // confirmsDelete marks a command as going through confirmDelete.
 var confirmsDelete = map[string]string{"confirms-delete": "true"}
 
-var errNeedsForce = errors.New("nothing was deleted: there's no terminal to confirm on -- add --force to delete without asking")
+var errNeedsForce = errors.New("nothing was deleted: there's no terminal to confirm on; add --force to delete without asking")
 
 // canConfirm fails early when a delete can neither ask nor skip asking,
 // before any prompt for a key or password.

@@ -11,7 +11,7 @@ var noteDeleteCmd = &cobra.Command{
 	Short: "Delete a note (soft-delete, moves it to trash)",
 	Long: `Soft-deletes a note, after showing it and asking you to confirm. --force
 skips the question, and scripts and CI must pass it. If the note is
-password-protected, its password is required either way -- deleting a note
+password-protected, its password is required either way: deleting a note
 you can't prove you can read is refused, even though ownership alone would
 otherwise be enough.`,
 	Example: `  quillink note delete <id>

@@ -49,7 +49,7 @@ func prepareOutput(_ *cobra.Command, _ []string) error {
 			return err
 		}
 		if jsonOutput && f != output.FormatJSON {
-			return fmt.Errorf("--json and --output %s conflict -- use one", f)
+			return fmt.Errorf("--json and --output %s conflict; use one", f)
 		}
 		format = f
 	case jsonOutput:
@@ -69,7 +69,7 @@ func prepareOutput(_ *cobra.Command, _ []string) error {
 		return err
 	}
 	if _, err := os.Stat(target); err == nil && !forceFlag {
-		return fmt.Errorf("%s already exists -- add --force to overwrite it", outFile)
+		return fmt.Errorf("%s already exists; add --force to overwrite it", outFile)
 	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}

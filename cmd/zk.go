@@ -63,7 +63,7 @@ func refuseZkEnv(name, flag string) error {
 	if os.Getenv(name) == "" {
 		return nil
 	}
-	return fmt.Errorf("%s is no longer read -- pipe the value in with %s instead", name, flag)
+	return fmt.Errorf("%s is no longer read; pipe the value in with %s instead", name, flag)
 }
 
 // resolveZkPassphrase: an interactive masked prompt, or --zk-passphrase-stdin
@@ -86,7 +86,7 @@ func resolveZkPassphrase() (string, error) {
 		}
 		return pw, nil
 	}
-	return "", fmt.Errorf("no Recovery Passphrase provided -- use an interactive terminal or --zk-passphrase-stdin")
+	return "", fmt.Errorf("no Recovery Passphrase provided; use an interactive terminal or --zk-passphrase-stdin")
 }
 
 // resolveZkSecretKey mirrors resolveZkPassphrase, then parses/checksum-
@@ -110,7 +110,7 @@ func resolveZkSecretKey() ([]byte, error) {
 		}
 		formatted = key
 	default:
-		return nil, fmt.Errorf("no Recovery Secret Key provided -- use an interactive terminal or --zk-secret-key-stdin")
+		return nil, fmt.Errorf("no Recovery Secret Key provided; use an interactive terminal or --zk-secret-key-stdin")
 	}
 	return zkcrypto.ParseRecoverySecretKey(formatted)
 }
@@ -142,7 +142,7 @@ func resolveZkDek(c *client.Client) ([]byte, error) {
 		return nil, nil
 	}
 	if status.KdfAlgorithm == nil || status.Salt == nil {
-		return nil, fmt.Errorf("account is Zero-Knowledge but has no key material on record -- contact support")
+		return nil, fmt.Errorf("account is Zero-Knowledge but has no key material on record; contact support")
 	}
 	owner := zkSessionOwner()
 	if dek := zkSessionGet(owner); dek != nil {

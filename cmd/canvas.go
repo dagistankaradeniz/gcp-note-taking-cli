@@ -161,7 +161,7 @@ extension (.png, .jpg, .jpeg). Use --out - to write the image to stdout.`,
 			case ".jpg", ".jpeg":
 				format = "jpeg"
 			default:
-				return fmt.Errorf("can't tell the image format from %q -- add --format png or --format jpeg", canvasExportOut)
+				return fmt.Errorf("can't tell the image format from %q; add --format png or --format jpeg", canvasExportOut)
 			}
 		}
 		if format != "png" && format != "jpeg" && format != "jpg" {
@@ -183,7 +183,7 @@ extension (.png, .jpg, .jpeg). Use --out - to write the image to stdout.`,
 		}
 		if canvasExportOut != "-" {
 			if _, err := os.Stat(canvasExportOut); err == nil && !canvasExportForce {
-				return fmt.Errorf("%s already exists -- add --force to overwrite it", canvasExportOut)
+				return fmt.Errorf("%s already exists; add --force to overwrite it", canvasExportOut)
 			}
 		}
 
@@ -317,9 +317,9 @@ func canvasState(cv client.Canvas) string {
 func unreadableReason(cv client.Canvas) string {
 	switch {
 	case cv.VaultEncrypted:
-		return "it's in the Vault -- use quillink vault export"
+		return "it's in the Vault; use quillink vault export"
 	case cv.NoteEncrypted:
-		return "it's locked -- unlock it in the app first"
+		return "it's locked; unlock it in the app first"
 	}
 	return "its content couldn't be decrypted on this device"
 }

@@ -355,7 +355,7 @@ func ParseRecoverySecretKey(formatted string) ([]byte, error) {
 	raw, checksum := decoded[:secretKeyRawBytes], decoded[secretKeyRawBytes]
 	digest := sha256.Sum256(raw)
 	if digest[0] != checksum {
-		return nil, fmt.Errorf("Secret Key checksum doesn't match -- check for a typo")
+		return nil, fmt.Errorf("Secret Key checksum doesn't match; check for a typo")
 	}
 	return raw, nil
 }

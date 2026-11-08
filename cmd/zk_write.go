@@ -103,7 +103,7 @@ func noteBind(c *client.Client, dek []byte, id string) (string, error) {
 		_, err = open.String("tags", n.Tags[0])
 	}
 	if err != nil || open.Bind() == "" {
-		return "", fmt.Errorf("note %s can't be decrypted on this device, so it isn't changed -- set its title, content and tags together to replace it", id)
+		return "", fmt.Errorf("note %s can't be decrypted on this device, so it isn't changed; set its title, content and tags together to replace it", id)
 	}
 	return open.Bind(), nil
 }
@@ -172,7 +172,7 @@ func taskBind(c *client.Client, dek []byte, id string) (string, error) {
 		_, err = open.String("description", *t.Description)
 	}
 	if err != nil || open.Bind() == "" {
-		return "", fmt.Errorf("task %s can't be decrypted on this device, so it isn't changed -- set its title and description together to replace it", id)
+		return "", fmt.Errorf("task %s can't be decrypted on this device, so it isn't changed; set its title and description together to replace it", id)
 	}
 	return open.Bind(), nil
 }

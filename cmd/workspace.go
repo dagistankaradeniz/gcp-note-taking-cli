@@ -16,7 +16,7 @@ var workspaceCmd = &cobra.Command{
 	Use:   "workspace",
 	Short: "Manage named environment/account profiles",
 	Long: `A workspace is a named api-base + optional OAuth client_id + its own
-stored credential -- define one per environment (prod/staging/local) or
+stored credential. Define one per environment (prod/staging/local) or
 per account (multiple logins against the same environment) and switch
 between them with --workspace, $QUILLINK_WORKSPACE, or "workspace use".
 
@@ -64,7 +64,7 @@ var workspaceLoginCmd = &cobra.Command{
 		}
 		w, ok := reg.Get(name)
 		if !ok {
-			return fmt.Errorf("unknown workspace %q -- run `quillink workspace add %s --api-base <url>` first", name, name)
+			return fmt.Errorf("unknown workspace %q; run `quillink workspace add %s --api-base <url>` first", name, name)
 		}
 
 		// A PAT (--token or $QUILLINK_TOKEN) skips OAuth entirely --
@@ -105,7 +105,7 @@ var workspaceUseCmd = &cobra.Command{
 			return err
 		}
 		if _, ok := reg.Get(name); !ok {
-			return fmt.Errorf("unknown workspace %q -- run `quillink workspace add %s --api-base <url>` first", name, name)
+			return fmt.Errorf("unknown workspace %q; run `quillink workspace add %s --api-base <url>` first", name, name)
 		}
 		reg.Current = name
 		if err := reg.Save(); err != nil {
@@ -162,7 +162,7 @@ skips the question, and scripts and CI must pass it.`,
 		}
 		w, known := reg.Get(name)
 		if !known {
-			return fmt.Errorf("no workspace named %q -- `quillink workspace list` shows yours", name)
+			return fmt.Errorf("no workspace named %q; `quillink workspace list` shows yours", name)
 		}
 		ok, err := confirmDelete("workspace", []ui.Field{
 			{Label: "Name", Value: name},

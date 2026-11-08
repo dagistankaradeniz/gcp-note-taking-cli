@@ -42,7 +42,7 @@ func resolvePassword() (string, error) {
 		}
 		return pw, nil
 	}
-	return "", fmt.Errorf("no password provided -- use an interactive terminal, --password-stdin, or QUILLINK_NOTE_PASSWORD")
+	return "", fmt.Errorf("no password provided; use an interactive terminal, --password-stdin, or QUILLINK_NOTE_PASSWORD")
 }
 
 // unlockNoteBody verifies password against note id and returns its

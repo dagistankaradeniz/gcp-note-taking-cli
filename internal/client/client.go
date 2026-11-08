@@ -136,7 +136,7 @@ func (c *Client) Do(method, path string, query url.Values, body, out any) error 
 		return err
 	}
 	if c.Token == "" {
-		return fmt.Errorf("not logged in -- run `quillink login` or set QUILLINK_TOKEN")
+		return fmt.Errorf("not logged in; run `quillink login` or set QUILLINK_TOKEN")
 	}
 	req.Header.Set("Authorization", "Bearer "+c.Token)
 	req.Header.Set("User-Agent", "quillink-cli/"+Version)
@@ -201,7 +201,7 @@ func (c *Client) DoRaw(path string, query url.Values) ([]byte, error) {
 		return nil, err
 	}
 	if c.Token == "" {
-		return nil, fmt.Errorf("not logged in -- run `quillink login` or set QUILLINK_TOKEN")
+		return nil, fmt.Errorf("not logged in; run `quillink login` or set QUILLINK_TOKEN")
 	}
 	req.Header.Set("Authorization", "Bearer "+c.Token)
 	req.Header.Set("User-Agent", "quillink-cli/"+Version)

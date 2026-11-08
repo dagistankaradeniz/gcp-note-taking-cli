@@ -57,7 +57,7 @@ var noteSearchCmd = &cobra.Command{
 func init() {
 	noteSearchCmd.Flags().IntVar(&noteSearchLimit, "limit", 50, "max matches to return")
 	noteSearchCmd.Flags().StringSliceVar(&noteSearchTags, "tags", nil, "only search notes with these tags (comma-separated; see --match)")
-	noteSearchCmd.Flags().StringVar(&noteSearchMatch, "match", "all", "with --tags -- all: every tag; any: at least one")
+	noteSearchCmd.Flags().StringVar(&noteSearchMatch, "match", "all", "how --tags match (all: every tag; any: at least one)")
 	noteSearchCmd.Flags().BoolVar(&noteSearchIncludeSensitive, "include-sensitive", false, "include masked/sensitive fields unmasked")
 	noteCmd.AddCommand(noteSearchCmd)
 }

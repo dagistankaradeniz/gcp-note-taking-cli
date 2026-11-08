@@ -254,7 +254,7 @@ func lockedAttachmentOpener(c *client.Client, noteID string, a *client.Attachmen
 			return nil, err
 		}
 	default:
-		return nil, fmt.Errorf("this attachment's note isn't locked any more, so its key is gone -- download it in the app")
+		return nil, fmt.Errorf("this attachment's note isn't locked any more, so its key is gone; download it in the app")
 	}
 	fileKey, err := zkcrypto.UnwrapKey(lockKey, *a.WrappedFileDek, *a.WrappedFileDekIV)
 	if err != nil {
