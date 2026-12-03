@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"sync"
 	"time"
 )
 
@@ -64,32 +65,39 @@ func requireHTTPS(u *url.URL) error {
 	return fmt.Errorf("refusing to connect to %s://%s: the API base must use https (http is only allowed for localhost)", u.Scheme, u.Host)
 }
 
-// shared, once set, is the transport every Client uses instead of opening
-// a connection per request.
-var shared http.RoundTripper
+// keepAlive, once set, makes every Client reuse one transport per API base
+// (kept in sharedTransports) instead of opening a connection per request.
+var (
+	keepAlive        bool
+	sharedTransports sync.Map // API base -> *http.Transport
+)
 
 // KeepConnections reuses connections between requests, for the interactive
 // session: each command then skips the TLS handshake. Connections are
 // dropped well before a server would close them, which keeps clear of the
 // idle-close race described in New.
 func KeepConnections() {
-	shared = &http.Transport{IdleConnTimeout: 20 * time.Second, ForceAttemptHTTP2: true}
+	keepAlive = true
 }
 
 type Client struct {
 	BaseURL string
 	Token   string
 	HTTP    *http.Client
+	// strictTLS: the post-quantum TLS rule applies (see pqtls.go).
+	strictTLS bool
 }
 
 func New(baseURL, token string) *Client {
-	var transport http.RoundTripper = &http.Transport{DisableKeepAlives: true}
-	if shared != nil {
-		transport = shared
+	transport := transportFor(baseURL, keepAlive)
+	if keepAlive {
+		cached, _ := sharedTransports.LoadOrStore(baseURL, transport)
+		transport = cached.(*http.Transport)
 	}
 	return &Client{
-		BaseURL: baseURL,
-		Token:   token,
+		strictTLS: transport.TLSClientConfig != nil,
+		BaseURL:   baseURL,
+		Token:     token,
 		HTTP: &http.Client{
 			Timeout: 30 * time.Second,
 			// A low-frequency CLI (single request, or a device-grant poll
@@ -151,6 +159,7 @@ func (c *Client) Do(method, path string, query url.Values, body, out any) error 
 
 	done := busy()
 	resp, err := c.HTTP.Do(req)
+	err = explainTLSError(err, c.strictTLS)
 	if err != nil {
 		done()
 		return fmt.Errorf("request failed: %w", err)
@@ -209,6 +218,7 @@ func (c *Client) DoRaw(path string, query url.Values) ([]byte, error) {
 
 	done := busy()
 	resp, err := c.HTTP.Do(req)
+	err = explainTLSError(err, c.strictTLS)
 	if err != nil {
 		done()
 		return nil, fmt.Errorf("request failed: %w", err)
@@ -255,6 +265,7 @@ func (c *Client) PostPublic(path string, body, out any) error {
 	req.Header.Set("X-Client-Version", "quillink-cli/"+Version)
 
 	resp, err := c.HTTP.Do(req)
+	err = explainTLSError(err, c.strictTLS)
 	if err != nil {
 		return fmt.Errorf("request failed: %w", err)
 	}
