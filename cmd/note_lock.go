@@ -57,7 +57,7 @@ func resolveNewPassword() (string, error) {
 var noteLockCmd = &cobra.Command{
 	Use:   "lock <id>",
 	Short: "Password-protect a note (client-side encrypted; Plus plan or higher)",
-	Long: `Encrypts the note client-side (AES-256-GCM, PBKDF2-SHA256 key derivation) --
+	Long: `Encrypts the note client-side (AES-256-GCM, PBKDF2-SHA512 key derivation) --
 the exact same algorithm the web/mobile apps use, so a note locked here can
 be unlocked from any of them and vice versa. The backend only ever
 receives the ciphertext and a separately-derived verifier hash; it never

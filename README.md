@@ -116,7 +116,7 @@ quillink note unlock <id>     # Password: (interactive) -- prints the decrypted 
 quillink note delete <id>     # Password: (interactive) -- refuses to delete without it
 ```
 
-`lock`/`unlock` use the exact same client-side AES-256-GCM + PBKDF2-SHA256 encryption as the web/mobile apps (`internal/notecrypto`, ported from `vaultCrypto.ts`) — the backend only ever receives an opaque ciphertext blob and a separately-derived verifier hash, never the password or plaintext body. A note locked from any client can be unlocked from any other. `note delete` on a locked note requires the password too: knowing you own a note isn't treated as enough to delete content you haven't proven you can actually read.
+`lock`/`unlock` use the exact same client-side AES-256-GCM + PBKDF2-SHA512 encryption as the web/mobile apps (`internal/notecrypto`, ported from `vaultCrypto.ts`) — the backend only ever receives an opaque ciphertext blob and a separately-derived verifier hash, never the password or plaintext body. A note locked from any client can be unlocked from any other. `note delete` on a locked note requires the password too: knowing you own a note isn't treated as enough to delete content you haven't proven you can actually read.
 
 A locked note's attachments decrypt the same way: `note attachment download <note-id> <attachment-id> --out file` asks for the note's password (or `--password-stdin`).
 

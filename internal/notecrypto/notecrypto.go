@@ -16,7 +16,7 @@ import (
 	"crypto/cipher"
 	"crypto/pbkdf2"
 	"crypto/rand"
-	"crypto/sha256"
+	"crypto/sha512"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -75,7 +75,7 @@ func GenerateSalt() (string, error) {
 var ErrWeakIterations = errors.New("the key-derivation settings are weaker than allowed")
 
 // DeriveKey derives the 256-bit AES-GCM key from a password + salt,
-// matching vaultCrypto.ts's deriveKey exactly (PBKDF2-HMAC-SHA256).
+// matching vaultCrypto.ts's deriveKey exactly (PBKDF2-HMAC-SHA512).
 func DeriveKey(password, saltB64 string, iterations int) ([]byte, error) {
 	if iterations < DefaultIterations {
 		return nil, ErrWeakIterations
@@ -84,7 +84,7 @@ func DeriveKey(password, saltB64 string, iterations int) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("decode salt: %w", err)
 	}
-	return pbkdf2.Key(sha256.New, password, salt, iterations, 32)
+	return pbkdf2.Key(sha512.New, password, salt, iterations, 32)
 }
 
 // DeriveVerifierHash derives the server-checkable verifier, matching
@@ -99,7 +99,7 @@ func DeriveVerifierHash(password, saltB64 string, iterations int) (string, error
 		return "", fmt.Errorf("decode salt: %w", err)
 	}
 	verifierSalt := append(append([]byte{}, salt...), verifierLabel...)
-	bits, err := pbkdf2.Key(sha256.New, password, verifierSalt, iterations, 32)
+	bits, err := pbkdf2.Key(sha512.New, password, verifierSalt, iterations, 32)
 	if err != nil {
 		return "", err
 	}

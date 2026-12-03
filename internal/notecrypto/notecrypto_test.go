@@ -1,8 +1,10 @@
 package notecrypto
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 )
@@ -44,5 +46,41 @@ func TestPayloadVersion(t *testing.T) {
 	future.V = 2
 	if _, err := decrypt(key, future); !errors.Is(err, ErrUnsupportedVersion) {
 		t.Fatalf("unknown version: want ErrUnsupportedVersion, got %v", err)
+	}
+}
+
+// TestSha512Vector checks PBKDF2-HMAC-SHA512 against
+// testdata/kdf_sha512_vector.json (PQC_TRANSITION_PLAN.md Phase 5), the
+// same file the web, iOS, Android and backend tests check.
+func TestSha512Vector(t *testing.T) {
+	data, err := os.ReadFile("testdata/kdf_sha512_vector.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v struct {
+		Vault struct {
+			Password   string `json:"password"`
+			Salt       string `json:"salt"`
+			Iterations int    `json:"iterations"`
+			Key        string `json:"key"`
+			Verifier   string `json:"verifier"`
+		} `json:"vault"`
+	}
+	if err := json.Unmarshal(data, &v); err != nil {
+		t.Fatal(err)
+	}
+	key, err := DeriveKey(v.Vault.Password, v.Vault.Salt, v.Vault.Iterations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := base64.StdEncoding.EncodeToString(key); got != v.Vault.Key {
+		t.Errorf("key = %s, want %s", got, v.Vault.Key)
+	}
+	verifier, err := DeriveVerifierHash(v.Vault.Password, v.Vault.Salt, v.Vault.Iterations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if verifier != v.Vault.Verifier {
+		t.Errorf("verifier = %s, want %s", verifier, v.Vault.Verifier)
 	}
 }

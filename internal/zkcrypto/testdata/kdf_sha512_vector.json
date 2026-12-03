@@ -1,0 +1,33 @@
+{
+ "_comment": "Phase 5 (PQC_TRANSITION_PLAN.md) SHA-512 key-derivation vectors, generated independently of every client with Node crypto + libsodium (scratchpad p5/gen.mjs). Same file in web, iOS, Android, CLI and backend tests.",
+ "vault": {
+  "password": "correct horse battery staple",
+  "salt": "AwoRGB8mLTQ7QklQV15lbHN6gYiPlp2kq7K5wMfO1dw=",
+  "iterations": 600000,
+  "verifier_label": "vault-password-verifier-v1",
+  "key": "De6gZyr8sNZ+3D9s511dW6oF7QBh5nFnYRddMutNCa4=",
+  "verifier": "So+UgSR2AaSCUpZ7vj9u0aZ0ChtNQUkY/t/X9iJZFlk="
+ },
+ "zk": {
+  "secret_key_raw": "BQwTGiEoLzY9REtSWWBnbnV8g4qRmJ+mrbS7wsnQ194=",
+  "secret_key_formatted": "AUGB-GGRB-FAXT-MPKE-JNJF-SYDH-NZ2X-ZA4K-SGMJ-7JVN-WS54-FSOQ-27PO-FXYB",
+  "passphrase": "tangerine-orbit-glacier-42",
+  "pbkdf2": {
+   "salt": "CxIZICcuNTxDSlFYX2ZtdA==",
+   "iterations": 600000,
+   "intermediate": "xGTYrpYUw5FIS1N6VRgCTPp6IbUorQjdu/RJ5Z/8YXU=",
+   "kek": "asPP4s5dIfVwOxngFhEZPZcg7DQhF6KtXimue4Or1M4=",
+   "verifier": "mK3BppZjxWDsinT+lOAzvPaszxwCYtorfXQyNLz5l6g="
+  },
+  "argon2id": {
+   "salt": "DRQbIikwNz5FTFNaYWhvdg==",
+   "ops_limit": 2,
+   "mem_limit_kib": 65536,
+   "intermediate": "9/zPjSEGqZTG5UCEdaiD/gvROv9uDeB1PHlJWMCu+Rg=",
+   "kek": "N1SjrNtbO4eKT55lkU1NL0rS91akTD88i/nxtl8o2gc=",
+   "verifier": "EECceFB5lAqKaDL4W4TmkkUmNhmprKlcj0yRAnElzS4="
+  },
+  "kek_info": "quillink-zk-kek-v2",
+  "verifier_info": "quillink-zk-account-verifier-v2"
+ }
+}

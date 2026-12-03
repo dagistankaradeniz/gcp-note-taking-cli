@@ -2,7 +2,7 @@ package cmd
 
 import (
 	"bufio"
-	"crypto/sha256"
+	"crypto/sha512"
 	"encoding/hex"
 	"fmt"
 	"os"
@@ -215,7 +215,7 @@ type sessionKey struct {
 var zkSession, vaultSession sessionKey
 
 func zkSessionOwner() string {
-	sum := sha256.Sum256([]byte(resolveAPIBase() + "\x00" + resolveToken()))
+	sum := sha512.Sum512([]byte(resolveAPIBase() + "\x00" + resolveToken()))
 	return hex.EncodeToString(sum[:])
 }
 

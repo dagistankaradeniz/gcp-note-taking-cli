@@ -9,7 +9,7 @@
 //
 // The account KEK requires BOTH halves of the two-part Recovery Credential
 // (a passphrase, run through PBKDF2 or Argon2id depending on the account's
-// stored kdf_algorithm, combined via HKDF-SHA256 with the raw Secret Key)
+// stored kdf_algorithm, combined via HKDF-SHA512 with the raw Secret Key)
 // -- same as vaultCrypto.ts's single-passphrase Vault KEK, just with a
 // second input. The server never sees the passphrase, the Secret Key, the
 // intermediate key, or the KEK: only the already-wrapped DEK and a
@@ -22,11 +22,12 @@
 package zkcrypto
 
 import (
+	"bytes"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/hkdf"
 	"crypto/pbkdf2"
-	"crypto/sha256"
+	"crypto/sha512"
 	"encoding/base32"
 	"encoding/base64"
 	"encoding/json"
@@ -60,8 +61,9 @@ const aesKeyLength = 32
 const argon2Threads = 1
 
 var (
-	kekInfo      = []byte("quillink-zk-kek-v1")
-	verifierInfo = []byte("quillink-zk-account-verifier-v1")
+	// "-v2": the SHA-512 derivation (PQC_TRANSITION_PLAN.md Phase 5).
+	kekInfo      = []byte("quillink-zk-kek-v2")
+	verifierInfo = []byte("quillink-zk-account-verifier-v2")
 )
 
 // EncryptedPayload is envelope v2 (workspace ZK_HARDENING_PLAN.md S5), the
@@ -119,7 +121,7 @@ func deriveIntermediateBits(passphrase string, params KdfParams) ([]byte, error)
 	}
 	switch params.Algorithm {
 	case "pbkdf2":
-		return pbkdf2.Key(sha256.New, passphrase, salt, params.Iterations, aesKeyLength)
+		return pbkdf2.Key(sha512.New, passphrase, salt, params.Iterations, aesKeyLength)
 	case "argon2id":
 		return argon2.IDKey(
 			[]byte(passphrase), salt,
@@ -132,12 +134,12 @@ func deriveIntermediateBits(passphrase string, params KdfParams) ([]byte, error)
 }
 
 // hkdfCombined matches hkdfFromCombined in recoveryCredential.ts: HKDF-
-// SHA256 over intermediateBits||secretKeyRaw as IKM, empty salt, the given
+// SHA512 over intermediateBits||secretKeyRaw as IKM, empty salt, the given
 // info string.
 func hkdfCombined(intermediateBits, secretKeyRaw, info []byte) ([]byte, error) {
 	ikm := append(append([]byte{}, intermediateBits...), secretKeyRaw...)
 	defer clear(ikm)
-	return hkdf.Key(sha256.New, ikm, nil, string(info), aesKeyLength)
+	return hkdf.Key(sha512.New, ikm, nil, string(info), aesKeyLength)
 }
 
 // DeriveKek matches recoveryCredential.ts's deriveZkKek -- requires both
@@ -324,17 +326,21 @@ func (o *Opener) Body(field string, body map[string]any) (map[string]any, error)
 	return out, nil
 }
 
-// secretKeyRawBytes/secretKeyGroupSize match recoveryCredential.ts's
-// SECRET_KEY_RAW_BYTES/SECRET_KEY_GROUP_SIZE.
-const secretKeyRawBytes = 16
+// secretKeyRawBytes/secretKeyChecksumBytes match recoveryCredential.ts's
+// SECRET_KEY_RAW_BYTES/SECRET_KEY_CHECKSUM_BYTES: 256 bits plus 3 bytes of
+// SHA-512 checksum (PQC_TRANSITION_PLAN.md Phase 5).
+const (
+	secretKeyRawBytes      = 32
+	secretKeyChecksumBytes = 3
+)
 
 var base32Encoding = base32.StdEncoding.WithPadding(base32.NoPadding)
 
 // ParseRecoverySecretKey matches recoveryCredential.ts's
 // parseRecoverySecretKey: strips the display hyphens, base32-decodes (RFC
 // 4648, no padding -- the same alphabet Go's stdlib base32 already uses),
-// and verifies the trailing checksum byte (the first byte of the raw
-// key's own SHA-256 digest) so a mistyped character is caught here
+// and verifies the trailing checksum (the first 3 bytes of the raw key's
+// own SHA-512 digest) so a mistyped character is caught here
 // instead of surfacing as an opaque "wrong credential" error much later
 // at unlock.
 func ParseRecoverySecretKey(formatted string) ([]byte, error) {
@@ -349,12 +355,12 @@ func ParseRecoverySecretKey(formatted string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("decode Secret Key: %w", err)
 	}
-	if len(decoded) != secretKeyRawBytes+1 {
+	if len(decoded) != secretKeyRawBytes+secretKeyChecksumBytes {
 		return nil, fmt.Errorf("Secret Key has the wrong length")
 	}
-	raw, checksum := decoded[:secretKeyRawBytes], decoded[secretKeyRawBytes]
-	digest := sha256.Sum256(raw)
-	if digest[0] != checksum {
+	raw, checksum := decoded[:secretKeyRawBytes], decoded[secretKeyRawBytes:]
+	digest := sha512.Sum512(raw)
+	if !bytes.Equal(digest[:secretKeyChecksumBytes], checksum) {
 		return nil, fmt.Errorf("Secret Key checksum doesn't match; check for a typo")
 	}
 	return raw, nil
