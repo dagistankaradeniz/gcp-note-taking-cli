@@ -42,10 +42,22 @@ var verifierLabel = []byte("vault-password-verifier-v1")
 // produces and decrypt() consumes -- field names and base64 encoding
 // (standard, padded) must match exactly.
 type EncryptedPayload struct {
+	// V is the format version: PayloadVersion on everything encrypt()
+	// writes, 0 (absent) on payloads from before versioning, which read as
+	// version 1. Anything else is refused (PQC_TRANSITION_PLAN.md Phase 2).
+	V          int    `json:"v,omitempty"`
 	Ciphertext string `json:"ciphertext"`
 	IV         string `json:"iv"`
 	Tag        string `json:"tag"`
 }
+
+// PayloadVersion matches vaultCrypto.ts's VAULT_PAYLOAD_VERSION.
+const PayloadVersion = 1
+
+// ErrUnsupportedVersion: a payload written by a newer app in a format this
+// CLI doesn't know. There's no "try every version" fallback, since that
+// would be a downgrade path.
+var ErrUnsupportedVersion = errors.New("encrypted with a newer format; update the Quillink CLI")
 
 // GenerateSalt returns a fresh, base64-encoded random salt for a new
 // lock.
@@ -116,6 +128,7 @@ func encrypt(key []byte, plaintext string) (EncryptedPayload, error) {
 	ciphertext := sealed[:len(sealed)-tagLen]
 	tag := sealed[len(sealed)-tagLen:]
 	return EncryptedPayload{
+		V:          PayloadVersion,
 		Ciphertext: base64.StdEncoding.EncodeToString(ciphertext),
 		IV:         base64.StdEncoding.EncodeToString(iv),
 		Tag:        base64.StdEncoding.EncodeToString(tag),
@@ -124,6 +137,9 @@ func encrypt(key []byte, plaintext string) (EncryptedPayload, error) {
 
 // decrypt is encrypt's inverse.
 func decrypt(key []byte, payload EncryptedPayload) (string, error) {
+	if payload.V != 0 && payload.V != PayloadVersion {
+		return "", ErrUnsupportedVersion
+	}
 	ciphertext, err := base64.StdEncoding.DecodeString(payload.Ciphertext)
 	if err != nil {
 		return "", fmt.Errorf("decode ciphertext: %w", err)
