@@ -1,5 +1,5 @@
 {
-  "_comment": "Quillink Canvas v1 contract fixtures (CANVAS_UNIFICATION_PLAN.md). Identical copies live in every client repo (iOS Tests/CanvasContract, Android app/src/test/resources, web src/components/canvas/scene) -- change all copies together. `expected: null` means the element is dropped.",
+  "_comment": "Quillink Canvas v1 contract fixtures (CANVAS_UNIFICATION_PLAN.md). Identical copies live in every client repo (iOS Tests/CanvasContract, Android app/src/test/resources, web src/components/canvas/scene, CLI internal/canvasrender/testdata) -- change all copies together. `expected: null` means the element is dropped.",
   "version": 1,
   "elementCases": [
     {
@@ -93,19 +93,19 @@
       "expected": {"id": "t7", "type": "text", "x": 0, "y": 0, "w": 120, "h": 30, "rotation": 0, "style": {}, "data": {"text": "Hi", "fontSize": 17, "color": "#000000"}}
     },
     {
-      "name": "png image keeps its data URL; mimeType comes from the prefix",
+      "name": "inline png image (data URL) is no longer stored",
       "input": {"id": "img1", "type": "image", "x": 0, "y": 0, "w": 64, "h": 64, "rotation": 0, "style": {}, "data": {"dataUrl": "data:image/png;base64,iVBORw0KGgo=", "mimeType": "image/gif"}},
-      "expected": {"id": "img1", "type": "image", "x": 0, "y": 0, "w": 64, "h": 64, "rotation": 0, "style": {}, "data": {"dataUrl": "data:image/png;base64,iVBORw0KGgo=", "mimeType": "image/png"}}
+      "expected": null
     },
     {
-      "name": "jpeg image without mimeType",
+      "name": "inline jpeg image is no longer stored",
       "input": {"id": "img2", "type": "image", "x": 0, "y": 0, "w": 64, "h": 64, "rotation": 0, "style": {}, "data": {"dataUrl": "data:image/jpeg;base64,/9j/4AAQ"}},
-      "expected": {"id": "img2", "type": "image", "x": 0, "y": 0, "w": 64, "h": 64, "rotation": 0, "style": {}, "data": {"dataUrl": "data:image/jpeg;base64,/9j/4AAQ", "mimeType": "image/jpeg"}}
+      "expected": null
     },
     {
-      "name": "webp image",
+      "name": "inline webp image is no longer stored",
       "input": {"id": "img3", "type": "image", "x": 0, "y": 0, "w": 64, "h": 64, "rotation": 0, "style": {}, "data": {"dataUrl": "data:image/webp;base64,UklGRg=="}},
-      "expected": {"id": "img3", "type": "image", "x": 0, "y": 0, "w": 64, "h": 64, "rotation": 0, "style": {}, "data": {"dataUrl": "data:image/webp;base64,UklGRg==", "mimeType": "image/webp"}}
+      "expected": null
     },
     {
       "name": "image without the data: prefix is dropped",
@@ -125,6 +125,36 @@
     {
       "name": "image with non-base64 payload characters is dropped",
       "input": {"id": "img7", "type": "image", "x": 0, "y": 0, "w": 64, "h": 64, "rotation": 0, "style": {}, "data": {"dataUrl": "data:image/png;base64,abc\"><script>"}},
+      "expected": null
+    },
+    {
+      "name": "uploaded image keeps its attachment id, mime type and hash",
+      "input": {"id": "att1", "type": "image", "x": 0, "y": 0, "w": 64, "h": 64, "rotation": 0, "style": {}, "data": {"attachmentId": "Att_1-x", "mimeType": "image/png", "sha256": "abababababababababababababababababababababababababababababababab", "dataUrl": "data:image/png;base64,iVBORw0KGgo="}},
+      "expected": {"id": "att1", "type": "image", "x": 0, "y": 0, "w": 64, "h": 64, "rotation": 0, "style": {}, "data": {"attachmentId": "Att_1-x", "mimeType": "image/png", "sha256": "abababababababababababababababababababababababababababababababab"}}
+    },
+    {
+      "name": "uploaded image without a hash is dropped",
+      "input": {"id": "att2", "type": "image", "x": 0, "y": 0, "w": 64, "h": 64, "rotation": 0, "style": {}, "data": {"attachmentId": "Att_2", "mimeType": "image/jpeg"}},
+      "expected": null
+    },
+    {
+      "name": "uploaded image with a malformed hash is dropped",
+      "input": {"id": "att3", "type": "image", "x": 0, "y": 0, "w": 64, "h": 64, "rotation": 0, "style": {}, "data": {"attachmentId": "Att_3", "mimeType": "image/webp", "sha256": "ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB"}},
+      "expected": null
+    },
+    {
+      "name": "uploaded image with a path-like id is dropped",
+      "input": {"id": "att4", "type": "image", "x": 0, "y": 0, "w": 64, "h": 64, "rotation": 0, "style": {}, "data": {"attachmentId": "../att", "mimeType": "image/png", "sha256": "abababababababababababababababababababababababababababababababab"}},
+      "expected": null
+    },
+    {
+      "name": "uploaded svg image is dropped",
+      "input": {"id": "att5", "type": "image", "x": 0, "y": 0, "w": 64, "h": 64, "rotation": 0, "style": {}, "data": {"attachmentId": "Att_4", "mimeType": "image/svg+xml", "sha256": "abababababababababababababababababababababababababababababababab"}},
+      "expected": null
+    },
+    {
+      "name": "uploaded image without a mime type is dropped",
+      "input": {"id": "att6", "type": "image", "x": 0, "y": 0, "w": 64, "h": 64, "rotation": 0, "style": {}, "data": {"attachmentId": "Att_5", "sha256": "abababababababababababababababababababababababababababababababab"}},
       "expected": null
     },
     {

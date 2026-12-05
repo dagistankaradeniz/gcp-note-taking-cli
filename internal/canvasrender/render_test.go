@@ -2,8 +2,11 @@ package canvasrender
 
 import (
 	"bytes"
+	"encoding/base64"
+	"errors"
 	"image"
 	"image/color"
+	"strings"
 	"testing"
 )
 
@@ -71,7 +74,8 @@ func TestRenderEmpty(t *testing.T) {
 
 func TestRenderAllElementTypes(t *testing.T) {
 	// A 1×1 red PNG.
-	png := "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=="
+	png, _ := base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==")
+	sha := strings.Repeat("ab", 32)
 	els := elements(t,
 		map[string]any{"id": "t", "type": "text", "x": 0.0, "y": 0.0, "w": 120.0, "h": 40.0,
 			"data": map[string]any{"text": "Hello wörld, wrapping text", "color": "#112233"}},
@@ -92,7 +96,7 @@ func TestRenderAllElementTypes(t *testing.T) {
 		map[string]any{"id": "d", "type": "ink", "x": 180.0, "y": 100.0, "w": 1.0, "h": 1.0,
 			"data": map[string]any{"points": []any{map[string]any{"x": 0.0, "y": 0.0}}}},
 		map[string]any{"id": "i", "type": "image", "x": 0.0, "y": 160.0, "w": 40.0, "h": 20.0,
-			"data": map[string]any{"dataUrl": png}},
+			"data": map[string]any{"attachmentId": "img1", "mimeType": "image/png", "sha256": sha}},
 		map[string]any{"id": "n", "type": "note_ref", "x": 60.0, "y": 160.0, "w": 180.0, "h": 56.0,
 			"data": map[string]any{"note_id": "note1"}},
 		map[string]any{"id": "q", "type": "task_ref", "x": 60.0, "y": 230.0, "w": 120.0, "h": 56.0,
@@ -104,7 +108,13 @@ func TestRenderAllElementTypes(t *testing.T) {
 		}
 		return "Gone", "Deleted"
 	}
-	img, err := Render(els, Options{Palette: LightPalette, RefText: refs})
+	images := func(id, hash string) ([]byte, error) {
+		if id != "img1" || hash != sha {
+			t.Errorf("image(%q, %q)", id, hash)
+		}
+		return png, nil
+	}
+	img, err := Render(els, Options{Palette: LightPalette, RefText: refs, Image: images})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,5 +161,19 @@ func TestParseColor(t *testing.T) {
 	}
 	if _, err := ParseColor("red"); err == nil {
 		t.Fatal("accepted red")
+	}
+}
+
+func TestImageThatCantBeLoadedIsABox(t *testing.T) {
+	els := elements(t, map[string]any{"id": "i", "type": "image", "x": 0.0, "y": 0.0, "w": 40.0, "h": 20.0,
+		"data": map[string]any{"attachmentId": "img1", "mimeType": "image/png", "sha256": strings.Repeat("ab", 32)}})
+	img, err := Render(els, Options{Palette: LightPalette, Image: func(string, string) ([]byte, error) {
+		return nil, errors.New("mismatch")
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := rgba(img, (20+16)*2, (10+16)*2); c == (color.RGBA{250, 249, 247, 255}) {
+		t.Errorf("placeholder pixel %v, want a muted box", c)
 	}
 }

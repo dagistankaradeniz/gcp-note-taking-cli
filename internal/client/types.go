@@ -232,6 +232,25 @@ type Attachment struct {
 	ZkUnreadable      bool    `json:"zk_unreadable,omitempty"`
 }
 
+// CanvasImageDownload mirrors the backend's CanvasImageDownloadResponse
+// (app/models/attachment.py): one uploaded canvas image and a short-lived
+// signed link to its bytes (still encrypted for an encrypted canvas).
+type CanvasImageDownload struct {
+	ID                string  `json:"id"`
+	CanvasID          string  `json:"canvas_id"`
+	MimeType          string  `json:"mime_type"`
+	SizeBytes         int     `json:"size_bytes"`
+	Status            string  `json:"status"`
+	CreatedAt         string  `json:"created_at"`
+	ZKEncrypted       bool    `json:"zk_encrypted"`
+	LockEncrypted     bool    `json:"lock_encrypted"`
+	EncryptedMetadata *string `json:"encrypted_metadata"`
+	WrappedFileDek    *string `json:"wrapped_file_dek"`
+	WrappedFileDekIV  *string `json:"wrapped_file_dek_iv"`
+	DownloadURL       string  `json:"download_url"`
+	ExpiresIn         int     `json:"expires_in"`
+}
+
 type AttachmentListResponse struct {
 	Attachments []Attachment `json:"attachments"`
 }

@@ -1,15 +1,19 @@
 package cmd
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/canvasrender"
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/client"
@@ -105,7 +109,7 @@ var canvasGetCmd = &cobra.Command{
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		c := newClient()
-		cv, elements, err := fetchCanvas(c, args[0])
+		cv, elements, _, err := fetchCanvas(c, args[0])
 		if err != nil {
 			return err
 		}
@@ -188,7 +192,7 @@ extension (.png, .jpg, .jpeg). Use --out - to write the image to stdout.`,
 		}
 
 		c := newClient()
-		cv, elements, err := fetchCanvas(c, args[0])
+		cv, elements, dek, err := fetchCanvas(c, args[0])
 		if err != nil {
 			return err
 		}
@@ -200,6 +204,7 @@ extension (.png, .jpg, .jpeg). Use --out - to write the image to stdout.`,
 			Scale:   canvasExportScale,
 			Palette: palette,
 			RefText: refResolver(c, elements),
+			Image:   canvasImageLoader(c, cv.ID, dek),
 		})
 		rendering.Done()
 		if err != nil {
@@ -213,21 +218,21 @@ extension (.png, .jpg, .jpeg). Use --out - to write the image to stdout.`,
 
 // fetchCanvas gets a canvas and its readable, normalised elements -- nil
 // when the CLI can't read them (a locked/Vault canvas, or ZK ciphertext
-// that doesn't open).
-func fetchCanvas(c *client.Client, id string) (client.Canvas, []canvasrender.Element, error) {
+// that doesn't open) -- and the account key (nil unless Zero-Knowledge).
+func fetchCanvas(c *client.Client, id string) (client.Canvas, []canvasrender.Element, []byte, error) {
 	dek, err := resolveZkDek(c)
 	if err != nil {
-		return client.Canvas{}, nil, err
+		return client.Canvas{}, nil, nil, err
 	}
 	var cv client.Canvas
 	if err := c.Do("GET", "/v1/canvases/"+url.PathEscape(id), nil, nil, &cv); err != nil {
-		return cv, nil, err
+		return cv, nil, dek, err
 	}
 	raw, ok := canvasElementsZK(dek, &cv)
 	if !ok {
-		return cv, nil, nil
+		return cv, nil, dek, nil
 	}
-	return cv, canvasrender.NormalizeElements(raw), nil
+	return cv, canvasrender.NormalizeElements(raw), dek, nil
 }
 
 // canvasElementsZK decrypts a ZK canvas's title and elements in place and
@@ -456,4 +461,65 @@ func init() {
 
 	canvasCmd.AddCommand(canvasListCmd, canvasGetCmd, canvasExportCmd)
 	rootCmd.AddCommand(canvasCmd)
+}
+
+// canvasImageMaxBytes bounds one canvas image download (the backend's
+// encrypted-image cap is about 2.4 MB).
+const canvasImageMaxBytes = 3 << 20
+
+// canvasImageLoader fetches a canvas's uploaded images for export
+// (CANVAS_IMAGE_ATTACHMENTS_PLAN.md): a Zero-Knowledge account's are
+// decrypted with the account key, and every image is checked against the
+// hash its element recorded, so a swapped file is never drawn. An image
+// that can't be read is drawn as a box.
+func canvasImageLoader(c *client.Client, canvasID string, dek []byte) canvasrender.ImageData {
+	httpClient := &http.Client{Timeout: time.Minute}
+	return func(attachmentID, sha256Hex string) ([]byte, error) {
+		var meta client.CanvasImageDownload
+		path := "/v1/canvases/" + url.PathEscape(canvasID) + "/images/" + url.PathEscape(attachmentID)
+		if err := c.Do("GET", path, nil, nil, &meta); err != nil {
+			return nil, err
+		}
+		resp, err := httpClient.Get(meta.DownloadURL)
+		if err != nil {
+			return nil, err
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode >= 400 {
+			return nil, fmt.Errorf("signed URL returned %d", resp.StatusCode)
+		}
+		data, err := io.ReadAll(io.LimitReader(resp.Body, canvasImageMaxBytes+1))
+		if err != nil {
+			return nil, err
+		}
+		if len(data) > canvasImageMaxBytes {
+			return nil, fmt.Errorf("image too large")
+		}
+		switch {
+		case meta.ZKEncrypted:
+			if dek == nil {
+				return nil, fmt.Errorf("image is encrypted")
+			}
+			open, err := zkAttachmentOpener(dek, client.Attachment{
+				EncryptedMetadata: meta.EncryptedMetadata,
+				WrappedFileDek:    meta.WrappedFileDek,
+				WrappedFileDekIV:  meta.WrappedFileDekIV,
+			})
+			if err != nil {
+				return nil, err
+			}
+			if data, err = open(data); err != nil {
+				return nil, err
+			}
+		case meta.LockEncrypted, dek != nil:
+			// A locked or Vault canvas's images need the canvas's own key;
+			// a Zero-Knowledge account never stores plain images.
+			return nil, fmt.Errorf("image can't be read")
+		}
+		sum := sha256.Sum256(data)
+		if hex.EncodeToString(sum[:]) != sha256Hex {
+			return nil, fmt.Errorf("image doesn't match the canvas")
+		}
+		return data, nil
+	}
 }

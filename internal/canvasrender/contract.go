@@ -22,7 +22,6 @@ const (
 	maxRelative          = 100_000
 	maxInkPoints         = 5_000
 	maxTextLength        = 10_000
-	maxImageDataURLLen   = 2_800_000
 	minStrokeWidth       = 0.5
 	maxStrokeWidth       = 64
 	minFontSize          = 6
@@ -43,7 +42,7 @@ var (
 	shapeKinds     = map[string]bool{"rectangle": true, "ellipse": true, "line": true}
 	idPattern      = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 	colorPattern   = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
-	base64Pattern  = regexp.MustCompile(`^[A-Za-z0-9+/=]+$`)
+	sha256Pattern  = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	imageMimeTypes = []string{"image/png", "image/jpeg", "image/webp"}
 )
 
@@ -121,21 +120,13 @@ func normalizedRotation(deg float64) float64 {
 	return r
 }
 
-func imageMimeType(dataURL string) string {
-	if len(dataURL) > maxImageDataURLLen {
-		return ""
-	}
-	for _, mime := range imageMimeTypes {
-		prefix := "data:" + mime + ";base64,"
-		if !strings.HasPrefix(dataURL, prefix) {
-			continue
+func isImageMime(mime string) bool {
+	for _, m := range imageMimeTypes {
+		if m == mime {
+			return true
 		}
-		if base64Pattern.MatchString(dataURL[len(prefix):]) {
-			return mime
-		}
-		return ""
 	}
-	return ""
+	return false
 }
 
 func normalizedData(typ string, in map[string]any) map[string]any {
@@ -187,16 +178,19 @@ func normalizedData(typ string, in map[string]any) map[string]any {
 			out["fontFamily"] = f
 		}
 	case "image":
-		dataURL, ok := in["dataUrl"].(string)
-		if !ok {
+		// An uploaded image (CANVAS_IMAGE_ATTACHMENTS_PLAN.md): only the id
+		// of one of the canvas's attachments, never a URL, plus the plain
+		// image's SHA-256 (required), checked after download. Inline (data
+		// URL) images are never stored.
+		id, _ := in["attachmentId"].(string)
+		mime, _ := in["mimeType"].(string)
+		sha, _ := in["sha256"].(string)
+		if !idPattern.MatchString(id) || !isImageMime(mime) || !sha256Pattern.MatchString(sha) {
 			return nil
 		}
-		mime := imageMimeType(dataURL)
-		if mime == "" {
-			return nil
-		}
-		out["dataUrl"] = dataURL
+		out["attachmentId"] = id
 		out["mimeType"] = mime
+		out["sha256"] = sha
 	case "note_ref", "task_ref":
 		key := "note_id"
 		if typ == "task_ref" {

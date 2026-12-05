@@ -2,7 +2,6 @@ package canvasrender
 
 import (
 	"bytes"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"image"
@@ -72,6 +71,10 @@ var (
 // trash", or ""). kind is "note" or "task".
 type RefText func(kind, id string) (title, status string)
 
+// ImageData fetches an uploaded image's plain bytes, checked against its
+// sha256. A nil func, or an error, draws the image as a box of its size.
+type ImageData func(attachmentID, sha256 string) ([]byte, error)
+
 // Options control one render.
 type Options struct {
 	// Scale is output pixels per canvas unit (default 2, the web export's);
@@ -79,6 +82,7 @@ type Options struct {
 	Scale   float64
 	Palette Palette
 	RefText RefText
+	Image   ImageData
 }
 
 // ErrEmpty is returned for a canvas with nothing to draw.
@@ -249,13 +253,14 @@ func (r *renderer) text(el Element, data map[string]any, t xform) {
 }
 
 func (r *renderer) image(el Element, data map[string]any, t xform) {
-	dataURL := data["dataUrl"].(string)
-	raw, err := base64.StdEncoding.DecodeString(dataURL[strings.Index(dataURL, ",")+1:])
-	if err != nil {
-		return
+	var src image.Image
+	if r.opt.Image != nil {
+		if raw, err := r.opt.Image(data["attachmentId"].(string), data["sha256"].(string)); err == nil {
+			src, _, _ = image.Decode(bytes.NewReader(raw))
+		}
 	}
-	src, _, err := image.Decode(bytes.NewReader(raw))
-	if err != nil {
+	if src == nil {
+		r.imagePlaceholder(el, t)
 		return
 	}
 	nb := src.Bounds()
@@ -273,6 +278,20 @@ func (r *renderer) image(el Element, data map[string]any, t xform) {
 		ux.y - o.y, vy.y - o.y, o.y - (ux.y-o.y)*float64(nb.Min.X) - (vy.y-o.y)*float64(nb.Min.Y),
 	}
 	xdraw.CatmullRom.Transform(r.dst, m, src, nb, xdraw.Over, nil)
+}
+
+// imagePlaceholder is an image that can't be drawn: a muted box of its
+// size, as the web's card previews draw one.
+func (r *renderer) imagePlaceholder(el Element, t xform) {
+	x, y, w, h := f(el, "x"), f(el, "y"), f(el, "w"), f(el, "h")
+	var box path
+	box.addPositive(roundedRect(t, x, y, w, h, 4))
+	pal := r.opt.Palette
+	if pal.Muted == nil {
+		pal = LightPalette
+	}
+	mr, mg, mb, _ := pal.Muted.RGBA()
+	box.fill(r.dst, color.NRGBA{uint8(mr >> 8), uint8(mg >> 8), uint8(mb >> 8), 31})
 }
 
 // refCard is the card-coloured rounded box with the item's icon and title
