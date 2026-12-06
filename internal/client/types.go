@@ -253,6 +253,10 @@ type CanvasImageDownload struct {
 
 type AttachmentListResponse struct {
 	Attachments []Attachment `json:"attachments"`
+	// An encrypted note's sealed attachment manifest ({id: sha256}) and
+	// its version; see cmd/note_attachment_manifest.go.
+	Manifest        *string `json:"manifest"`
+	ManifestVersion int     `json:"manifest_version"`
 }
 
 type AttachmentDownloadResponse struct {

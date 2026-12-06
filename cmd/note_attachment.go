@@ -106,6 +106,7 @@ file or a password.`,
 
 		// Work out the key before downloading anything.
 		var open func([]byte) ([]byte, error)
+		var lockKey []byte
 		switch {
 		case dek != nil:
 			// A ZK account only ever uploads encrypted files; a plain one
@@ -117,7 +118,7 @@ file or a password.`,
 		case att.ZKEncrypted:
 			return fmt.Errorf("this attachment belongs to a Zero-Knowledge account and can't be decrypted here")
 		case att.LockEncrypted:
-			open, err = lockedAttachmentOpener(c, noteID, att)
+			open, lockKey, err = lockedAttachmentOpener(c, noteID, att)
 		default:
 			open = func(b []byte) ([]byte, error) { return b, nil }
 		}
@@ -152,6 +153,9 @@ file or a password.`,
 		}
 		plain, err := open(data)
 		if err != nil {
+			return err
+		}
+		if err := checkAgainstManifest(c, noteID, list, attachmentID, plain, dek, lockKey); err != nil {
 			return err
 		}
 		if noteAttachmentDownloadOut == "" {
@@ -227,38 +231,24 @@ func zkAttachmentOpener(dek []byte, a client.Attachment) (func([]byte) ([]byte, 
 // lockedAttachmentOpener asks for the note's password, unlocks it (the
 // server checks a derived verifier only) and returns a decrypter using the
 // note's lock key.
-func lockedAttachmentOpener(c *client.Client, noteID string, a *client.Attachment) (func([]byte) ([]byte, error), error) {
+func lockedAttachmentOpener(c *client.Client, noteID string, a *client.Attachment) (func([]byte) ([]byte, error), []byte, error) {
 	if a.WrappedFileDek == nil || a.WrappedFileDekIV == nil {
-		return nil, fmt.Errorf("this attachment is missing its key")
+		return nil, nil, fmt.Errorf("this attachment is missing its key")
 	}
 	var note client.Note
 	if err := c.Do("GET", "/v1/notes/"+url.PathEscape(noteID), nil, nil, &note); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var lockKey []byte
-	switch {
-	case note.VaultEncrypted:
-		// A Vault note's attachments are wrapped with the Vault key.
-		key, err := resolveVaultKey(c)
-		if err != nil {
-			return nil, err
-		}
-		lockKey = key
-	case note.NoteEncrypted:
-		noteUnlockPasswordStdin = noteAttachmentDownloadPasswordStdin
-		password, err := resolvePassword()
-		if err != nil {
-			return nil, err
-		}
-		if lockKey, _, err = unlockEncryptedNote(c, note, password); err != nil {
-			return nil, err
-		}
-	default:
-		return nil, fmt.Errorf("this attachment's note isn't locked any more, so its key is gone; download it in the app")
+	lockKey, err := noteLockKey(c, note)
+	if err != nil {
+		return nil, nil, err
+	}
+	if lockKey == nil {
+		return nil, nil, fmt.Errorf("this attachment's note isn't locked any more, so its key is gone; download it in the app")
 	}
 	fileKey, err := zkcrypto.UnwrapKey(lockKey, *a.WrappedFileDek, *a.WrappedFileDekIV)
 	if err != nil {
-		return nil, fmt.Errorf("this attachment can't be decrypted with the note's key")
+		return nil, nil, fmt.Errorf("this attachment can't be decrypted with the note's key")
 	}
 	if a.EncryptedMetadata != nil {
 		if plain, err := notecrypto.DecryptString(lockKey, *a.EncryptedMetadata); err == nil {
@@ -268,7 +258,26 @@ func lockedAttachmentOpener(c *client.Client, noteID string, a *client.Attachmen
 			}
 		}
 	}
-	return func(data []byte) ([]byte, error) { return zkcrypto.DecryptFile(fileKey, data) }, nil
+	return func(data []byte) ([]byte, error) { return zkcrypto.DecryptFile(fileKey, data) }, lockKey, nil
+}
+
+// noteLockKey is a locked note's own key (its password's) or a Vault
+// note's (the Vault key); nil for a note that isn't locked.
+func noteLockKey(c *client.Client, note client.Note) ([]byte, error) {
+	switch {
+	case note.VaultEncrypted:
+		// A Vault note's attachments are wrapped with the Vault key.
+		return resolveVaultKey(c)
+	case note.NoteEncrypted:
+		noteUnlockPasswordStdin = noteAttachmentDownloadPasswordStdin
+		password, err := resolvePassword()
+		if err != nil {
+			return nil, err
+		}
+		lockKey, _, err := unlockEncryptedNote(c, note, password)
+		return lockKey, err
+	}
+	return nil, nil
 }
 
 func init() {
