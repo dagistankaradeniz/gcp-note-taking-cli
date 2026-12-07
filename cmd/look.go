@@ -104,8 +104,8 @@ func loginView() auth.LoginView {
 type richLogin struct{}
 
 func (richLogin) ShowCode(uri, completeURI, code string, opened bool) {
-	spaced := strings.Join(strings.Split(code, ""), " ")
-	fields := []ui.Field{{Label: "Code", Value: ui.Fg(ui.Brand, spaced, true)}}
+	// Unspaced, so a copy and paste gives the code exactly.
+	fields := []ui.Field{{Label: "Code", Value: ui.Fg(ui.Brand, code, true)}}
 	if opened {
 		fields = append(fields, ui.Field{Label: "Browser", Value: "opened — check the code there matches"})
 	} else {
