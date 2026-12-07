@@ -146,7 +146,7 @@ var workspaceListCmd = &cobra.Command{
 
 var workspaceRemoveCmd = &cobra.Command{
 	Use:   "remove <name>",
-	Short: "Remove a workspace and forget its stored credential",
+	Short: "Remove a workspace, revoking its login and forgetting it here",
 	Long: `Removes a workspace, after showing it and asking you to confirm. --force
 skips the question, and scripts and CI must pass it.`,
 	Annotations: confirmsDelete,
@@ -167,7 +167,7 @@ skips the question, and scripts and CI must pass it.`,
 		ok, err := confirmDelete("workspace", []ui.Field{
 			{Label: "Name", Value: name},
 			{Label: "API base", Value: w.APIBase},
-			{Label: "Effect", Value: "forgets its sign-in on this device; nothing changes on the server"},
+			{Label: "Effect", Value: "signs it out: revokes its login on the server and forgets it on this device"},
 		})
 		if err != nil || !ok {
 			return err
@@ -179,8 +179,16 @@ skips the question, and scripts and CI must pass it.`,
 		if err := reg.Save(); err != nil {
 			return err
 		}
-		_ = auth.NewStoreFor(name).Delete()
+		// Like logout: revoke first, so no live token outlives the
+		// workspace. An unreachable server mustn't stop the removal.
+		store := auth.NewStoreFor(name)
+		token, _ := store.Load()
+		revoked := token == "" || revokeToken(w.APIBase, token) == nil
+		_ = store.Delete()
 		success("Workspace %q removed.", name)
+		if !revoked {
+			ui.Notice(os.Stderr, "Couldn't reach Quillink to revoke the workspace's token. Revoke it in Settings > Developer.")
+		}
 		return nil
 	},
 }

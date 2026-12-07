@@ -161,7 +161,7 @@ quillink note list                        # runs against staging
 quillink note list --workspace work-account   # one-off override, doesn't change the default
 
 quillink workspace list                   # name, api_base, current marker, logged-in status
-quillink workspace remove work-account
+quillink workspace remove work-account      # revokes its login, then forgets it
 ```
 
 `workspace login` runs the OAuth device grant by default, which needs a `client_id` registered against that environment (see below) -- for an environment without one yet (e.g. a fresh local backend), attach a Personal Access Token directly instead and it skips OAuth entirely:

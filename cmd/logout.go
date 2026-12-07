@@ -19,7 +19,7 @@ var logoutCmd = &cobra.Command{
 		// Only the stored login: a QUILLINK_TOKEN isn't this command's to
 		// revoke. Failing to reach the server mustn't stop the local logout.
 		token, _ := store.Load()
-		revoked := token == "" || revokeToken(token) == nil
+		revoked := token == "" || revokeToken(resolveAPIBase(), token) == nil
 		if err := store.Delete(); err != nil {
 			return fmt.Errorf("clear credential: %w", err)
 		}
@@ -31,9 +31,9 @@ var logoutCmd = &cobra.Command{
 	},
 }
 
-// revokeToken kills token on the server. A 401 means it's already dead.
-func revokeToken(token string) error {
-	err := client.New(resolveAPIBase(), token).Do("POST", "/v1/auth/revoke", nil, nil, nil)
+// revokeToken kills token on apiBase's server. A 401 means it's already dead.
+func revokeToken(apiBase, token string) error {
+	err := client.New(apiBase, token).Do("POST", "/v1/auth/revoke", nil, nil, nil)
 	var apiErr *client.APIError
 	if errors.As(err, &apiErr) && apiErr.Status == http.StatusUnauthorized {
 		return nil

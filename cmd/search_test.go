@@ -50,20 +50,19 @@ func TestRevokeToken(t *testing.T) {
 		w.WriteHeader(status)
 	}))
 	defer srv.Close()
-	t.Setenv("QUILLINK_API_BASE", srv.URL)
 
-	if err := revokeToken("tok"); err != nil {
+	if err := revokeToken(srv.URL, "tok"); err != nil {
 		t.Fatal(err)
 	}
 	if path != "POST /v1/auth/revoke" || auth != "Bearer tok" {
 		t.Errorf("request = %q, %q", path, auth)
 	}
 	status = http.StatusUnauthorized
-	if err := revokeToken("tok"); err != nil {
+	if err := revokeToken(srv.URL, "tok"); err != nil {
 		t.Errorf("an already dead token should count as revoked: %v", err)
 	}
 	status = http.StatusInternalServerError
-	if err := revokeToken("tok"); err == nil {
+	if err := revokeToken(srv.URL, "tok"); err == nil {
 		t.Error("a server error should be reported")
 	}
 }
