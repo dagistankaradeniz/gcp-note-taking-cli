@@ -35,8 +35,8 @@ var (
 )
 
 func init() {
-	rootCmd.PersistentFlags().BoolVar(&zkPassphraseStdin, "zk-passphrase-stdin", false, "read the Zero-Knowledge Recovery Passphrase from stdin instead of prompting")
-	rootCmd.PersistentFlags().BoolVar(&zkSecretKeyStdin, "zk-secret-key-stdin", false, "read the Zero-Knowledge Recovery Secret Key from stdin instead of prompting")
+	rootCmd.PersistentFlags().BoolVar(&zkPassphraseStdin, "zk-passphrase-stdin", false, "read the Zero-Knowledge Passphrase from stdin instead of prompting")
+	rootCmd.PersistentFlags().BoolVar(&zkSecretKeyStdin, "zk-secret-key-stdin", false, "read the Zero-Knowledge Secret Key from stdin instead of prompting")
 }
 
 // stdinReader is shared, so --zk-passphrase-stdin and --zk-secret-key-stdin
@@ -75,18 +75,18 @@ func resolveZkPassphrase() (string, error) {
 	if zkPassphraseStdin {
 		line, err := readStdinLine()
 		if err != nil {
-			return "", fmt.Errorf("read Recovery Passphrase from stdin: %w", err)
+			return "", fmt.Errorf("read Passphrase from stdin: %w", err)
 		}
 		return line, nil
 	}
 	if isTerminalStdin() {
-		pw, err := askSecret("Zero-Knowledge Recovery Passphrase")
+		pw, err := askSecret("Zero-Knowledge Passphrase")
 		if err != nil {
-			return "", fmt.Errorf("read Recovery Passphrase: %w", err)
+			return "", fmt.Errorf("read Passphrase: %w", err)
 		}
 		return pw, nil
 	}
-	return "", fmt.Errorf("no Recovery Passphrase provided; use an interactive terminal or --zk-passphrase-stdin")
+	return "", fmt.Errorf("no Passphrase provided; use an interactive terminal or --zk-passphrase-stdin")
 }
 
 // resolveZkSecretKey mirrors resolveZkPassphrase, then parses/checksum-
@@ -101,16 +101,16 @@ func resolveZkSecretKey() ([]byte, error) {
 	case zkSecretKeyStdin:
 		formatted, err = readStdinLine()
 		if err != nil {
-			return nil, fmt.Errorf("read Recovery Secret Key from stdin: %w", err)
+			return nil, fmt.Errorf("read Secret Key from stdin: %w", err)
 		}
 	case isTerminalStdin():
-		key, err := askSecret("Zero-Knowledge Recovery Secret Key")
+		key, err := askSecret("Zero-Knowledge Secret Key")
 		if err != nil {
-			return nil, fmt.Errorf("read Recovery Secret Key: %w", err)
+			return nil, fmt.Errorf("read Secret Key: %w", err)
 		}
 		formatted = key
 	default:
-		return nil, fmt.Errorf("no Recovery Secret Key provided; use an interactive terminal or --zk-secret-key-stdin")
+		return nil, fmt.Errorf("no Secret Key provided; use an interactive terminal or --zk-secret-key-stdin")
 	}
 	return zkcrypto.ParseRecoverySecretKey(formatted)
 }
@@ -185,12 +185,12 @@ func resolveZkDek(c *client.Client) ([]byte, error) {
 	var unlockResp client.ZkUnlockResponse
 	req := client.ZkUnlockRequest{VerifierHash: verifierHash}
 	if err := c.Do("POST", "/v1/zk/unlock", nil, req, &unlockResp); err != nil {
-		return nil, fmt.Errorf("unlock (check your Recovery Passphrase and Secret Key): %w", err)
+		return nil, fmt.Errorf("unlock (check your Passphrase and Secret Key): %w", err)
 	}
 
 	dek, err := zkcrypto.UnwrapDek(kek, unlockResp.WrappedDek, unlockResp.WrappedDekIV)
 	if err != nil {
-		return nil, fmt.Errorf("unwrap account key (check your Recovery Passphrase and Secret Key): %w", err)
+		return nil, fmt.Errorf("unwrap account key (check your Passphrase and Secret Key): %w", err)
 	}
 	if shellActive {
 		zkSessionPut(owner, dek)
