@@ -123,13 +123,13 @@ A locked note's attachments decrypt the same way: `note attachment download <not
 ### Vault
 
 ```sh
-quillink vault unlock                 # Vault master password (interactive, or --vault-password-stdin)
+quillink vault unlock                 # Vault master password + Vault Secret Key (interactive, or --vault-password-stdin / --vault-secret-key-stdin)
 quillink vault list                   # notes and canvases, decrypted here
 quillink vault get <id>
 quillink vault export <id> --out note.md      # a canvas: --out board.png
 ```
 
-The server checks only a verifier derived from the master password and returns the wrapped Vault key; the key is unwrapped and used on this device (`/v1/vault/*`, scope `vault:read`, read-only). In the interactive session the key stays in memory until 15 minutes idle, `vault lock` / `lock`, or exit; a one-off command asks each time. Vault notes' attachments download decrypted too. The password is never accepted as a flag value or env var.
+The server checks only a verifier derived from the master password and the Vault Secret Key (a separate key from a Zero-Knowledge account's own) and returns the wrapped Vault key; the key is unwrapped and used on this device (`/v1/vault/*`, scope `vault:read`, read-only). In the interactive session the key stays in memory until 15 minutes idle, `vault lock` / `lock`, or exit; a one-off command asks each time. Vault notes' attachments download decrypted too. Neither is ever accepted as a flag value or env var.
 
 ### Zero-Knowledge accounts
 

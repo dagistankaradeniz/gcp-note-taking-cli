@@ -80,7 +80,8 @@ var noteAttachmentDownloadCmd = &cobra.Command{
 this device first: a Zero-Knowledge account's with your account key, a
 password-protected note's with the note's password (asked for, or
 --password-stdin / QUILLINK_NOTE_PASSWORD), a Vault note's with the Vault
-master password (or --vault-password-stdin). The server never sees the
+master password and Vault Secret Key (or --vault-password-stdin /
+--vault-secret-key-stdin). The server never sees the
 file or a password.`,
 	Args: cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {

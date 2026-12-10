@@ -24,10 +24,37 @@ import (
 // interactive session the key is kept in memory until 15 min idle, `lock`
 // or exit (like the Zero-Knowledge key); otherwise every command asks.
 
-var vaultPasswordStdin bool
+var (
+	vaultPasswordStdin  bool
+	vaultSecretKeyStdin bool
+)
 
 func init() {
 	rootCmd.PersistentFlags().BoolVar(&vaultPasswordStdin, "vault-password-stdin", false, "read the Vault master password from stdin instead of prompting")
+	rootCmd.PersistentFlags().BoolVar(&vaultSecretKeyStdin, "vault-secret-key-stdin", false, "read the Vault Secret Key from stdin instead of prompting (after the password when both are on stdin)")
+}
+
+// resolveVaultSecretKey: the Vault's own Secret Key (UNLOCK_METHODS_PLAN.md
+// phase 2a), a masked prompt or --vault-secret-key-stdin, checksum-verified.
+func resolveVaultSecretKey() ([]byte, error) {
+	var formatted string
+	switch {
+	case vaultSecretKeyStdin:
+		line, err := readStdinLine()
+		if err != nil {
+			return nil, fmt.Errorf("read Vault Secret Key from stdin: %w", err)
+		}
+		formatted = line
+	case isTerminalStdin():
+		key, err := askSecret("Vault Secret Key")
+		if err != nil {
+			return nil, fmt.Errorf("read Vault Secret Key: %w", err)
+		}
+		formatted = key
+	default:
+		return nil, fmt.Errorf("no Vault Secret Key provided; use an interactive terminal or --vault-secret-key-stdin")
+	}
+	return zkcrypto.ParseRecoverySecretKey(strings.ToUpper(strings.TrimSpace(formatted)))
 }
 
 var vaultCmd = &cobra.Command{
@@ -67,31 +94,46 @@ func resolveVaultKey(c *client.Client) ([]byte, error) {
 	if err := c.Do("GET", "/v1/vault/status", nil, nil, &status); err != nil {
 		return nil, err
 	}
-	if !status.IsSetup || status.VaultSalt == nil || status.VaultIterations == nil {
+	if !status.IsSetup || status.KdfAlgorithm == nil || status.Salt == nil {
 		return nil, fmt.Errorf("your Vault isn't set up; set it up in the app first")
+	}
+	params := zkcrypto.KdfParams{Algorithm: *status.KdfAlgorithm, Salt: *status.Salt}
+	if status.KdfIterations != nil {
+		params.Iterations = *status.KdfIterations
+	}
+	if status.KdfMemoryKiB != nil {
+		params.MemoryKiB = *status.KdfMemoryKiB
+	}
+	if status.KdfOps != nil {
+		params.Ops = *status.KdfOps
 	}
 	password, err := resolveVaultPassword()
 	if err != nil {
 		return nil, err
 	}
+	secretKeyRaw, err := resolveVaultSecretKey()
+	if err != nil {
+		return nil, err
+	}
+	defer clear(secretKeyRaw)
 	unlocking := progress.Start("Unlocking the Vault", 0)
 	defer unlocking.Done()
-	verifier, err := notecrypto.DeriveVerifierHash(password, *status.VaultSalt, *status.VaultIterations)
+	verifier, err := zkcrypto.DeriveVaultVerifierHash(password, secretKeyRaw, params)
 	if err != nil {
 		return nil, err
 	}
 	var resp client.VaultUnlockResponse
-	if err := c.Do("POST", "/v1/vault/unlock", nil, client.VaultUnlockRequest{PasswordHash: verifier}, &resp); err != nil {
-		return nil, fmt.Errorf("unlock Vault (check the password; forgot it? use a recovery code on the Quillink website or desktop app): %w", err)
+	if err := c.Do("POST", "/v1/vault/unlock", nil, client.VaultUnlockRequest{VerifierHash: verifier}, &resp); err != nil {
+		return nil, fmt.Errorf("unlock Vault (check the password and Vault Secret Key; forgot them? use a recovery code on the Quillink website or desktop app): %w", err)
 	}
-	kek, err := notecrypto.DeriveKey(password, resp.VaultSalt, resp.VaultIterations)
+	kek, err := zkcrypto.DeriveVaultKek(password, secretKeyRaw, params)
 	if err != nil {
 		return nil, err
 	}
 	key, err := zkcrypto.UnwrapKey(kek, resp.WrappedDek, resp.WrappedDekIV)
 	clear(kek)
 	if err != nil {
-		return nil, fmt.Errorf("unwrap Vault key (check the password; forgot it? use a recovery code on the Quillink website or desktop app): %w", err)
+		return nil, fmt.Errorf("unwrap Vault key (check the password and Vault Secret Key; forgot them? use a recovery code on the Quillink website or desktop app): %w", err)
 	}
 	if shellActive {
 		vaultSession.put(owner, key)

@@ -5,22 +5,24 @@ package client
 // ciphertext; the CLI decrypts them with the Vault key.
 
 type VaultStatusResponse struct {
-	IsSetup         bool    `json:"is_setup"`
-	VaultFolderID   *string `json:"vault_folder_id"`
-	VaultSalt       *string `json:"vault_salt"`
-	VaultIterations *int    `json:"vault_iterations"`
+	IsSetup       bool    `json:"is_setup"`
+	VaultFolderID *string `json:"vault_folder_id"`
+	// The passphrase slot's KDF settings (VaultKdfParams).
+	KdfAlgorithm  *string `json:"kdf_algorithm"`
+	Salt          *string `json:"salt"`
+	KdfIterations *int    `json:"kdf_iterations"`
+	KdfMemoryKiB  *int    `json:"kdf_memory_kib"`
+	KdfOps        *int    `json:"kdf_ops"`
 }
 
 type VaultUnlockRequest struct {
-	PasswordHash string `json:"password_hash"`
+	VerifierHash string `json:"verifier_hash"`
 }
 
 type VaultUnlockResponse struct {
-	VaultFolderID   string `json:"vault_folder_id"`
-	VaultSalt       string `json:"vault_salt"`
-	VaultIterations int    `json:"vault_iterations"`
-	WrappedDek      string `json:"wrapped_dek"`
-	WrappedDekIV    string `json:"wrapped_dek_iv"`
+	VaultFolderID string `json:"vault_folder_id"`
+	WrappedDek    string `json:"wrapped_dek"`
+	WrappedDekIV  string `json:"wrapped_dek_iv"`
 }
 
 type VaultNote struct {

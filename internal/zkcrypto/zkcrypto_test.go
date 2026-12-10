@@ -153,6 +153,10 @@ type kdfVector struct {
 			Verifier    string `json:"verifier"`
 		} `json:"argon2id"`
 	} `json:"zk"`
+	VaultV2 struct {
+		Pbkdf2   struct{ Kek, Verifier string } `json:"pbkdf2"`
+		Argon2id struct{ Kek, Verifier string } `json:"argon2id"`
+	} `json:"vault_v2"`
 }
 
 func loadVector(t *testing.T) kdfVector {
@@ -187,6 +191,29 @@ func TestSha512Vector(t *testing.T) {
 	}{
 		{"pbkdf2", KdfParams{Algorithm: "pbkdf2", Salt: v.Zk.Pbkdf2.Salt, Iterations: v.Zk.Pbkdf2.Iterations}, v.Zk.Pbkdf2.Kek, v.Zk.Pbkdf2.Verifier},
 		{"argon2id", KdfParams{Algorithm: "argon2id", Salt: v.Zk.Argon2id.Salt, Ops: v.Zk.Argon2id.OpsLimit, MemoryKiB: v.Zk.Argon2id.MemLimitKib}, v.Zk.Argon2id.Kek, v.Zk.Argon2id.Verifier},
+	}
+	// The Vault (UNLOCK_METHODS_PLAN.md 2a): same inputs, Vault labels.
+	vaultCases := []struct{ kek, verifier string }{
+		{v.VaultV2.Pbkdf2.Kek, v.VaultV2.Pbkdf2.Verifier},
+		{v.VaultV2.Argon2id.Kek, v.VaultV2.Argon2id.Verifier},
+	}
+	for i, c := range cases {
+		t.Run("vault-"+c.name, func(t *testing.T) {
+			kek, err := DeriveVaultKek(v.Zk.Passphrase, raw, c.params)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := base64.StdEncoding.EncodeToString(kek); got != vaultCases[i].kek {
+				t.Errorf("Vault KEK = %s, want %s", got, vaultCases[i].kek)
+			}
+			verifier, err := DeriveVaultVerifierHash(v.Zk.Passphrase, raw, c.params)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if verifier != vaultCases[i].verifier {
+				t.Errorf("Vault verifier = %s, want %s", verifier, vaultCases[i].verifier)
+			}
+		})
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

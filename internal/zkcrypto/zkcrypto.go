@@ -64,6 +64,11 @@ var (
 	// "-v2": the SHA-512 derivation (PQC_TRANSITION_PLAN.md Phase 5).
 	kekInfo      = []byte("quillink-zk-kek-v2")
 	verifierInfo = []byte("quillink-zk-account-verifier-v2")
+	// The Vault (UNLOCK_METHODS_PLAN.md phase 2a): its password + its own
+	// Secret Key through the same KDF and HKDF, with Vault-only labels
+	// (recoveryCredential.ts's deriveVaultKek/deriveVaultVerifierHash).
+	vaultKekInfo      = []byte("quillink-vault-kek-v1")
+	vaultVerifierInfo = []byte("quillink-vault-verifier-v1")
 )
 
 // EncryptedPayload is envelope v2 (workspace ZK_HARDENING_PLAN.md S5), the
@@ -145,12 +150,27 @@ func hkdfCombined(intermediateBits, secretKeyRaw, info []byte) ([]byte, error) {
 // DeriveKek matches recoveryCredential.ts's deriveZkKek -- requires both
 // Recovery Credential halves.
 func DeriveKek(passphrase string, secretKeyRaw []byte, params KdfParams) ([]byte, error) {
+	return deriveKekWithInfo(passphrase, secretKeyRaw, params, kekInfo)
+}
+
+// DeriveVaultKek matches recoveryCredential.ts's deriveVaultKek.
+func DeriveVaultKek(password string, secretKeyRaw []byte, params KdfParams) ([]byte, error) {
+	return deriveKekWithInfo(password, secretKeyRaw, params, vaultKekInfo)
+}
+
+// DeriveVaultVerifierHash matches recoveryCredential.ts's
+// deriveVaultVerifierHash.
+func DeriveVaultVerifierHash(password string, secretKeyRaw []byte, params KdfParams) (string, error) {
+	return deriveVerifierWithInfo(password, secretKeyRaw, params, vaultVerifierInfo)
+}
+
+func deriveKekWithInfo(passphrase string, secretKeyRaw []byte, params KdfParams, info []byte) ([]byte, error) {
 	intermediateBits, err := deriveIntermediateBits(passphrase, params)
 	if err != nil {
 		return nil, err
 	}
 	defer clear(intermediateBits)
-	return hkdfCombined(intermediateBits, secretKeyRaw, kekInfo)
+	return hkdfCombined(intermediateBits, secretKeyRaw, info)
 }
 
 // DeriveVerifierHash matches recoveryCredential.ts's deriveZkVerifierHash
@@ -158,12 +178,16 @@ func DeriveKek(passphrase string, secretKeyRaw []byte, params KdfParams) ([]byte
 // so a leaked verifier can't be used to derive the KEK, and computing it
 // still requires both credential halves, not just the passphrase.
 func DeriveVerifierHash(passphrase string, secretKeyRaw []byte, params KdfParams) (string, error) {
+	return deriveVerifierWithInfo(passphrase, secretKeyRaw, params, verifierInfo)
+}
+
+func deriveVerifierWithInfo(passphrase string, secretKeyRaw []byte, params KdfParams, info []byte) (string, error) {
 	intermediateBits, err := deriveIntermediateBits(passphrase, params)
 	if err != nil {
 		return "", err
 	}
 	defer clear(intermediateBits)
-	bits, err := hkdfCombined(intermediateBits, secretKeyRaw, verifierInfo)
+	bits, err := hkdfCombined(intermediateBits, secretKeyRaw, info)
 	if err != nil {
 		return "", err
 	}
