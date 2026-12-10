@@ -185,12 +185,12 @@ func resolveZkDek(c *client.Client) ([]byte, error) {
 	var unlockResp client.ZkUnlockResponse
 	req := client.ZkUnlockRequest{VerifierHash: verifierHash}
 	if err := c.Do("POST", "/v1/zk/unlock", nil, req, &unlockResp); err != nil {
-		return nil, fmt.Errorf("unlock (check your Passphrase and Secret Key): %w", err)
+		return nil, fmt.Errorf("unlock (check your Passphrase and Secret Key; forgot them? use a recovery code on the Quillink website or desktop app): %w", err)
 	}
 
 	dek, err := zkcrypto.UnwrapDek(kek, unlockResp.WrappedDek, unlockResp.WrappedDekIV)
 	if err != nil {
-		return nil, fmt.Errorf("unwrap account key (check your Passphrase and Secret Key): %w", err)
+		return nil, fmt.Errorf("unwrap account key (check your Passphrase and Secret Key; forgot them? use a recovery code on the Quillink website or desktop app): %w", err)
 	}
 	if shellActive {
 		zkSessionPut(owner, dek)

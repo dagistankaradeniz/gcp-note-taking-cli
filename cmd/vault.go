@@ -82,7 +82,7 @@ func resolveVaultKey(c *client.Client) ([]byte, error) {
 	}
 	var resp client.VaultUnlockResponse
 	if err := c.Do("POST", "/v1/vault/unlock", nil, client.VaultUnlockRequest{PasswordHash: verifier}, &resp); err != nil {
-		return nil, fmt.Errorf("unlock Vault (check the password): %w", err)
+		return nil, fmt.Errorf("unlock Vault (check the password; forgot it? use a recovery code on the Quillink website or desktop app): %w", err)
 	}
 	kek, err := notecrypto.DeriveKey(password, resp.VaultSalt, resp.VaultIterations)
 	if err != nil {
@@ -91,7 +91,7 @@ func resolveVaultKey(c *client.Client) ([]byte, error) {
 	key, err := zkcrypto.UnwrapKey(kek, resp.WrappedDek, resp.WrappedDekIV)
 	clear(kek)
 	if err != nil {
-		return nil, fmt.Errorf("unwrap Vault key (check the password): %w", err)
+		return nil, fmt.Errorf("unwrap Vault key (check the password; forgot it? use a recovery code on the Quillink website or desktop app): %w", err)
 	}
 	if shellActive {
 		vaultSession.put(owner, key)
