@@ -20,6 +20,7 @@ var logoutCmd = &cobra.Command{
 		// revoke. Failing to reach the server mustn't stop the local logout.
 		token, _ := store.Load()
 		revoked := token == "" || revokeToken(resolveAPIBase(), token) == nil
+		store.DeleteSecretKeys()
 		if err := store.Delete(); err != nil {
 			return fmt.Errorf("clear credential: %w", err)
 		}

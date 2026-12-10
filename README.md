@@ -124,6 +124,7 @@ A locked note's attachments decrypt the same way: `note attachment download <not
 
 ```sh
 quillink vault unlock                 # Vault master password + Vault Secret Key (interactive, or --vault-password-stdin / --vault-secret-key-stdin)
+quillink vault unlock --remember-secret-key   # also remember the Secret Key in this system's credential store (ZK too); --forget-secret-key clears it, logout clears both
 quillink vault list                   # notes and canvases, decrypted here
 quillink vault get <id>
 quillink vault export <id> --out note.md      # a canvas: --out board.png

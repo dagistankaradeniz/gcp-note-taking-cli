@@ -5,6 +5,8 @@ import (
 	"crypto/sha512"
 	"encoding/hex"
 	"fmt"
+	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/auth"
+	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/ui"
 	"os"
 	"strings"
 	"sync"
@@ -32,11 +34,52 @@ import (
 var (
 	zkPassphraseStdin bool
 	zkSecretKeyStdin  bool
+	// "Remember Secret Key on this device" (UNLOCK_METHODS_PLAN.md 2b),
+	// for both the Zero-Knowledge and the Vault Secret Key.
+	rememberSecretKey bool
+	forgetSecretKey   bool
 )
 
 func init() {
 	rootCmd.PersistentFlags().BoolVar(&zkPassphraseStdin, "zk-passphrase-stdin", false, "read the Zero-Knowledge Passphrase from stdin instead of prompting")
 	rootCmd.PersistentFlags().BoolVar(&zkSecretKeyStdin, "zk-secret-key-stdin", false, "read the Zero-Knowledge Secret Key from stdin instead of prompting")
+	rootCmd.PersistentFlags().BoolVar(&rememberSecretKey, "remember-secret-key", false, "after a successful unlock, remember the Secret Key in this system's credential store (cleared on logout)")
+	rootCmd.PersistentFlags().BoolVar(&forgetSecretKey, "forget-secret-key", false, "forget the Secret Key remembered on this device and ask for it again")
+}
+
+// rememberedSecretKey returns the Secret Key remembered for scope, unless
+// one is given on stdin or --forget-secret-key clears it first.
+func rememberedSecretKey(scope auth.SecretKeyScope, stdin bool) string {
+	store := storeForCurrent()
+	if forgetSecretKey {
+		store.DeleteSecretKey(scope)
+		return ""
+	}
+	if stdin {
+		return ""
+	}
+	return store.LoadSecretKey(scope)
+}
+
+// commitSecretKey saves the key after a successful unlock when asked to.
+// A remembered key that unlocked stays as it is.
+func commitSecretKey(scope auth.SecretKeyScope, formatted string) {
+	if !rememberSecretKey {
+		return
+	}
+	if err := storeForCurrent().SaveSecretKey(scope, formatted); err != nil {
+		ui.Notice(os.Stderr, err.Error()+".")
+		return
+	}
+	fmt.Fprintln(os.Stderr, "Secret Key remembered on this device. --forget-secret-key or logout clears it.")
+}
+
+// wrongRememberedHint is added to an unlock error that used a remembered key.
+func wrongRememberedHint(used bool) string {
+	if !used {
+		return ""
+	}
+	return " (used the Secret Key remembered on this device; --forget-secret-key clears it)"
 }
 
 // stdinReader is shared, so --zk-passphrase-stdin and --zk-secret-key-stdin
@@ -91,28 +134,33 @@ func resolveZkPassphrase() (string, error) {
 
 // resolveZkSecretKey mirrors resolveZkPassphrase, then parses/checksum-
 // verifies the formatted Secret Key via zkcrypto.ParseRecoverySecretKey.
-func resolveZkSecretKey() ([]byte, error) {
+func resolveZkSecretKey() ([]byte, string, bool, error) {
 	if err := refuseZkEnv("QUILLINK_ZK_SECRET_KEY", "--zk-secret-key-stdin"); err != nil {
-		return nil, err
+		return nil, "", false, err
 	}
 	var formatted string
 	var err error
+	remembered := rememberedSecretKey(auth.SecretKeyZk, zkSecretKeyStdin)
 	switch {
+	case remembered != "":
+		formatted = remembered
 	case zkSecretKeyStdin:
 		formatted, err = readStdinLine()
 		if err != nil {
-			return nil, fmt.Errorf("read Secret Key from stdin: %w", err)
+			return nil, "", false, fmt.Errorf("read Secret Key from stdin: %w", err)
 		}
 	case isTerminalStdin():
 		key, err := askSecret("Zero-Knowledge Secret Key")
 		if err != nil {
-			return nil, fmt.Errorf("read Secret Key: %w", err)
+			return nil, "", false, fmt.Errorf("read Secret Key: %w", err)
 		}
 		formatted = key
 	default:
-		return nil, fmt.Errorf("no Secret Key provided; use an interactive terminal or --zk-secret-key-stdin")
+		return nil, "", false, fmt.Errorf("no Secret Key provided; use an interactive terminal or --zk-secret-key-stdin")
 	}
-	return zkcrypto.ParseRecoverySecretKey(formatted)
+	formatted = strings.ToUpper(strings.TrimSpace(formatted))
+	raw, err := zkcrypto.ParseRecoverySecretKey(formatted)
+	return raw, formatted, remembered != "", err
 }
 
 // isZkAccount is a cheap, prompt-free check for commands (like `note
@@ -153,7 +201,7 @@ func resolveZkDek(c *client.Client) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	secretKeyRaw, err := resolveZkSecretKey()
+	secretKeyRaw, secretKeyFormatted, usedRemembered, err := resolveZkSecretKey()
 	if err != nil {
 		return nil, err
 	}
@@ -185,13 +233,14 @@ func resolveZkDek(c *client.Client) ([]byte, error) {
 	var unlockResp client.ZkUnlockResponse
 	req := client.ZkUnlockRequest{VerifierHash: verifierHash}
 	if err := c.Do("POST", "/v1/zk/unlock", nil, req, &unlockResp); err != nil {
-		return nil, fmt.Errorf("unlock (check your Passphrase and Secret Key; forgot them? use a recovery code on the Quillink website or desktop app): %w", err)
+		return nil, fmt.Errorf("unlock (check your Passphrase and Secret Key%s; forgot them? use a recovery code on the Quillink website or desktop app): %w", wrongRememberedHint(usedRemembered), err)
 	}
 
 	dek, err := zkcrypto.UnwrapDek(kek, unlockResp.WrappedDek, unlockResp.WrappedDekIV)
 	if err != nil {
-		return nil, fmt.Errorf("unwrap account key (check your Passphrase and Secret Key; forgot them? use a recovery code on the Quillink website or desktop app): %w", err)
+		return nil, fmt.Errorf("unwrap account key (check your Passphrase and Secret Key%s; forgot them? use a recovery code on the Quillink website or desktop app): %w", wrongRememberedHint(usedRemembered), err)
 	}
+	commitSecretKey(auth.SecretKeyZk, secretKeyFormatted)
 	if shellActive {
 		zkSessionPut(owner, dek)
 		fmt.Fprintf(os.Stderr, "Unlocked for this session. It locks after %d min idle, on `lock`, or on exit.\n", int(zkSessionIdle.Minutes()))

@@ -3,6 +3,7 @@ package cmd
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/auth"
 	"io"
 	"os"
 	"strings"
@@ -36,25 +37,30 @@ func init() {
 
 // resolveVaultSecretKey: the Vault's own Secret Key (UNLOCK_METHODS_PLAN.md
 // phase 2a), a masked prompt or --vault-secret-key-stdin, checksum-verified.
-func resolveVaultSecretKey() ([]byte, error) {
+func resolveVaultSecretKey() ([]byte, string, bool, error) {
 	var formatted string
+	remembered := rememberedSecretKey(auth.SecretKeyVault, vaultSecretKeyStdin)
 	switch {
+	case remembered != "":
+		formatted = remembered
 	case vaultSecretKeyStdin:
 		line, err := readStdinLine()
 		if err != nil {
-			return nil, fmt.Errorf("read Vault Secret Key from stdin: %w", err)
+			return nil, "", false, fmt.Errorf("read Vault Secret Key from stdin: %w", err)
 		}
 		formatted = line
 	case isTerminalStdin():
 		key, err := askSecret("Vault Secret Key")
 		if err != nil {
-			return nil, fmt.Errorf("read Vault Secret Key: %w", err)
+			return nil, "", false, fmt.Errorf("read Vault Secret Key: %w", err)
 		}
 		formatted = key
 	default:
-		return nil, fmt.Errorf("no Vault Secret Key provided; use an interactive terminal or --vault-secret-key-stdin")
+		return nil, "", false, fmt.Errorf("no Vault Secret Key provided; use an interactive terminal or --vault-secret-key-stdin")
 	}
-	return zkcrypto.ParseRecoverySecretKey(strings.ToUpper(strings.TrimSpace(formatted)))
+	formatted = strings.ToUpper(strings.TrimSpace(formatted))
+	raw, err := zkcrypto.ParseRecoverySecretKey(formatted)
+	return raw, formatted, remembered != "", err
 }
 
 var vaultCmd = &cobra.Command{
@@ -111,7 +117,7 @@ func resolveVaultKey(c *client.Client) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	secretKeyRaw, err := resolveVaultSecretKey()
+	secretKeyRaw, secretKeyFormatted, usedRemembered, err := resolveVaultSecretKey()
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +130,7 @@ func resolveVaultKey(c *client.Client) ([]byte, error) {
 	}
 	var resp client.VaultUnlockResponse
 	if err := c.Do("POST", "/v1/vault/unlock", nil, client.VaultUnlockRequest{VerifierHash: verifier}, &resp); err != nil {
-		return nil, fmt.Errorf("unlock Vault (check the password and Vault Secret Key; forgot them? use a recovery code on the Quillink website or desktop app): %w", err)
+		return nil, fmt.Errorf("unlock Vault (check the password and Vault Secret Key%s; forgot them? use a recovery code on the Quillink website or desktop app): %w", wrongRememberedHint(usedRemembered), err)
 	}
 	kek, err := zkcrypto.DeriveVaultKek(password, secretKeyRaw, params)
 	if err != nil {
@@ -133,8 +139,9 @@ func resolveVaultKey(c *client.Client) ([]byte, error) {
 	key, err := zkcrypto.UnwrapKey(kek, resp.WrappedDek, resp.WrappedDekIV)
 	clear(kek)
 	if err != nil {
-		return nil, fmt.Errorf("unwrap Vault key (check the password and Vault Secret Key; forgot them? use a recovery code on the Quillink website or desktop app): %w", err)
+		return nil, fmt.Errorf("unwrap Vault key (check the password and Vault Secret Key%s; forgot them? use a recovery code on the Quillink website or desktop app): %w", wrongRememberedHint(usedRemembered), err)
 	}
+	commitSecretKey(auth.SecretKeyVault, secretKeyFormatted)
 	if shellActive {
 		vaultSession.put(owner, key)
 		fmt.Fprintf(os.Stderr, "Vault unlocked for this session. It locks after %d min idle, on `lock`, or on exit.\n", int(zkSessionIdle.Minutes()))

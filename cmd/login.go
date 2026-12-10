@@ -18,6 +18,8 @@ var loginCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
+		// A new login may be another account: drop remembered Secret Keys.
+		storeForCurrent().DeleteSecretKeys()
 		if err := storeForCurrent().Save(token); err != nil {
 			return fmt.Errorf("save credential: %w", err)
 		}

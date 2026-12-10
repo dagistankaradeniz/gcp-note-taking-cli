@@ -86,6 +86,7 @@ var workspaceLoginCmd = &cobra.Command{
 				return err
 			}
 		}
+		auth.NewStoreFor(name).DeleteSecretKeys()
 		if err := auth.NewStoreFor(name).Save(token); err != nil {
 			return fmt.Errorf("save credential: %w", err)
 		}
@@ -184,6 +185,7 @@ skips the question, and scripts and CI must pass it.`,
 		store := auth.NewStoreFor(name)
 		token, _ := store.Load()
 		revoked := token == "" || revokeToken(w.APIBase, token) == nil
+		store.DeleteSecretKeys()
 		_ = store.Delete()
 		success("Workspace %q removed.", name)
 		if !revoked {
