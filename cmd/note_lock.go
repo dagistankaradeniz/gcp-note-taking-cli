@@ -98,11 +98,31 @@ sees the password or the plaintext body.`,
 			return err
 		}
 
+		// The note's history is encrypted with the same key, so no plain
+		// version stays behind (the server deletes any left out).
+		var contents client.NoteVersionContentsResponse
+		if err := c.Do("POST", "/v1/notes/"+args[0]+"/versions/contents", nil, map[string]any{}, &contents); err != nil {
+			return err
+		}
+		versions := make([]client.EncryptedNoteVersion, 0, len(contents.Versions))
+		for _, v := range contents.Versions {
+			body := v.Body
+			if body == nil {
+				body = map[string]any{"type": "doc", "content": []any{}}
+			}
+			sealed, err := notecrypto.EncryptNoteBody(key, body)
+			if err != nil {
+				return err
+			}
+			versions = append(versions, client.EncryptedNoteVersion{ID: v.ID, EncryptedBody: sealed})
+		}
+
 		req := client.NoteLockRequest{
-			VerifierHash:  verifierHash,
-			Salt:          salt,
-			Iterations:    notecrypto.DefaultIterations,
-			EncryptedBody: encryptedBody,
+			VerifierHash:      verifierHash,
+			Salt:              salt,
+			Iterations:        notecrypto.DefaultIterations,
+			EncryptedBody:     encryptedBody,
+			EncryptedVersions: versions,
 		}
 		var resp client.Note
 		if err := c.Do("POST", "/v1/notes/"+args[0]+"/lock", nil, req, &resp); err != nil {

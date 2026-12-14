@@ -77,6 +77,23 @@ type NoteLockRequest struct {
 	Salt          string `json:"salt"`
 	Iterations    int    `json:"iterations"`
 	EncryptedBody string `json:"encrypted_body,omitempty"`
+	// Every existing version, encrypted with the same key. A version left
+	// out is deleted: a locked note never keeps a plain version.
+	EncryptedVersions []EncryptedNoteVersion `json:"encrypted_versions"`
+}
+
+// EncryptedNoteVersion is one version's body, encrypted with a note's lock key.
+type EncryptedNoteVersion struct {
+	ID            string `json:"id"`
+	EncryptedBody string `json:"encrypted_body"`
+}
+
+// NoteVersionContentsResponse matches POST /v1/notes/{id}/versions/contents.
+type NoteVersionContentsResponse struct {
+	Versions []struct {
+		ID   string         `json:"id"`
+		Body map[string]any `json:"body"`
+	} `json:"versions"`
 }
 
 // NoteUnlockRequest matches app.models.note.NoteUnlockRequest: exactly
