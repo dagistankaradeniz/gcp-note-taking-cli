@@ -1,7 +1,7 @@
 // Package notemd renders a note's Tiptap body as Markdown -- a mirror of
 // the backend's app/services/note_export.py (tiptap_to_markdown), so a
 // Zero-Knowledge note exported on this device reads exactly like a
-// Default-tier note exported by the server. Keep the two in step.
+// Standard-tier note exported by the server. Keep the two in step.
 package notemd
 
 import (
