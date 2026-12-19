@@ -45,6 +45,8 @@ quillink task update <id> --due 2026-11-10 | --clear-due
 quillink task done <id>                # task reopen <id> to undo; --date for one occurrence of a repeating task
 quillink task delete <id>              # confirms, then moves it to the trash; task restore <id> brings it back
 quillink task category list
+quillink project list                  # projects (Plus and up): status, due date, milestones done
+quillink project show <id>             # a project's goal, dates, milestones and its board's tasks by column
 
 quillink canvas list                   # --folder <id>, --tag <tag>, --trashed
 quillink canvas get <id>               # title, state and what it contains

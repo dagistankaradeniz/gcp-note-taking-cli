@@ -48,6 +48,8 @@ type Task struct {
 	CategoryID     *string         `json:"category_id"`
 	Reminders      []int           `json:"reminders"`
 	NoteIDs        []string        `json:"note_ids"`
+	ProjectID      *string         `json:"project_id"`
+	ColumnID       *string         `json:"column_id"`
 	ZkUnreadable   bool            `json:"zk_unreadable,omitempty"`
 }
 
