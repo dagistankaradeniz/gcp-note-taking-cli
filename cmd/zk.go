@@ -264,7 +264,9 @@ type sessionKey struct {
 var zkSession, vaultSession sessionKey
 
 func zkSessionOwner() string {
-	sum := sha512.Sum512([]byte(resolveAPIBase() + "\x00" + resolveToken()))
+	// The sign-in's identity, not its access token: a login's token is
+	// replaced every hour, and an unlocked key should outlive that.
+	sum := sha512.Sum512([]byte(resolveAPIBase() + "\x00" + resolveSession().Identity()))
 	return hex.EncodeToString(sum[:])
 }
 

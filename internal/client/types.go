@@ -373,16 +373,23 @@ type DeviceCodeResponse struct {
 	Interval                int    `json:"interval"`
 }
 
+// DeviceTokenRequest polls for a login (DeviceCode) or, with
+// grant_type=refresh_token, swaps a refresh token for a new pair.
 type DeviceTokenRequest struct {
-	GrantType  string `json:"grant_type"`
-	DeviceCode string `json:"device_code"`
-	ClientID   string `json:"client_id"`
+	GrantType    string `json:"grant_type"`
+	DeviceCode   string `json:"device_code,omitempty"`
+	RefreshToken string `json:"refresh_token,omitempty"`
+	ClientID     string `json:"client_id"`
 }
 
+// OAuthTokenResponse: the access token lasts ExpiresIn seconds (an hour);
+// RefreshToken gets the next one and works once.
 type OAuthTokenResponse struct {
-	AccessToken string `json:"access_token"`
-	TokenType   string `json:"token_type"`
-	Scope       string `json:"scope"`
+	AccessToken  string `json:"access_token"`
+	TokenType    string `json:"token_type"`
+	Scope        string `json:"scope"`
+	ExpiresIn    int64  `json:"expires_in"`
+	RefreshToken string `json:"refresh_token"`
 }
 
 // Organizations (read-only in v1 -- see app/routers/v1_organizations.py's

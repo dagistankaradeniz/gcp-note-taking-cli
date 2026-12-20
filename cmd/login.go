@@ -14,13 +14,13 @@ var loginCmd = &cobra.Command{
 	Short: "Sign in via the browser (OAuth 2.0 Device Authorization Grant)",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		c := newClient()
-		token, err := auth.Login(c, resolveClientID(), shouldOpenBrowser(), loginView())
+		sess, err := auth.Login(c, resolveClientID(), shouldOpenBrowser(), loginView())
 		if err != nil {
 			return err
 		}
 		// A new login may be another account: drop remembered Secret Keys.
 		storeForCurrent().DeleteSecretKeys()
-		if err := storeForCurrent().Save(token); err != nil {
+		if err := storeForCurrent().SaveSession(sess); err != nil {
 			return fmt.Errorf("save credential: %w", err)
 		}
 		success("Logged in.")

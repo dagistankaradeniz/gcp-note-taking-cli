@@ -4,6 +4,7 @@ package client
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -86,6 +87,25 @@ type Client struct {
 	HTTP    *http.Client
 	// strictTLS: the post-quantum TLS rule applies (see pqtls.go).
 	strictTLS bool
+	// Refresh, when set, gets a new access token after a 401 (an expired
+	// one-hour login token); the request is then tried once more.
+	Refresh func() (string, error)
+}
+
+// retryUnauthorized runs send, and once more with a refreshed token if it
+// was refused with 401 and the client can refresh.
+func (c *Client) retryUnauthorized(send func() error) error {
+	err := send()
+	var apiErr *APIError
+	if c.Refresh == nil || !errors.As(err, &apiErr) || apiErr.Status != http.StatusUnauthorized {
+		return err
+	}
+	token, rerr := c.Refresh()
+	if rerr != nil {
+		return rerr
+	}
+	c.Token = token
+	return send()
 }
 
 func New(baseURL, token string) *Client {
@@ -122,6 +142,10 @@ func New(baseURL, token string) *Client {
 // is marshaled as the JSON request body. out, if non-nil, receives the
 // unmarshaled JSON response body.
 func (c *Client) Do(method, path string, query url.Values, body, out any) error {
+	return c.retryUnauthorized(func() error { return c.do(method, path, query, body, out) })
+}
+
+func (c *Client) do(method, path string, query url.Values, body, out any) error {
 	u := c.BaseURL + path
 	if len(query) > 0 {
 		u += "?" + query.Encode()
@@ -197,6 +221,16 @@ func (c *Client) Do(method, path string, query url.Values, body, out any) error 
 // unparsed -- for endpoints that return plain text/markdown or NDJSON
 // rather than a single JSON document (see note_export.go).
 func (c *Client) DoRaw(path string, query url.Values) ([]byte, error) {
+	var out []byte
+	err := c.retryUnauthorized(func() error {
+		var err error
+		out, err = c.doRaw(path, query)
+		return err
+	})
+	return out, err
+}
+
+func (c *Client) doRaw(path string, query url.Values) ([]byte, error) {
 	u := c.BaseURL + path
 	if len(query) > 0 {
 		u += "?" + query.Encode()

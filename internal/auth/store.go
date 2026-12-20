@@ -4,10 +4,13 @@
 package auth
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
+	"time"
 
 	"github.com/zalando/go-keyring"
 )
@@ -42,16 +45,90 @@ func NewStore() *Store { return &Store{name: defaultName} }
 // workspace's slot.
 func NewStoreFor(name string) *Store { return &Store{name: name} }
 
-func (s *Store) Save(token string) error {
-	if err := keyring.Set(keyringService, s.name, token); err == nil {
-		return nil
-	}
-	return s.saveToFile(token)
+// Session is a stored sign-in. A `quillink login` gets a one-hour access
+// token and a refresh token that is swapped for a new pair on every use
+// (see Refresh); a personal access token stored as-is has neither expiry
+// nor refresh token here.
+type Session struct {
+	AccessToken  string `json:"access_token"`
+	RefreshToken string `json:"refresh_token,omitempty"`
+	// ExpiresAt is when the access token runs out (Unix seconds), 0 if
+	// unknown.
+	ExpiresAt int64 `json:"expires_at,omitempty"`
+	// ClientID is the OAuth client the sign-in belongs to: a refresh must
+	// name the same one.
+	ClientID string `json:"client_id,omitempty"`
+	// ID stays the same across refreshes, so what is cached per sign-in
+	// (an unlocked Zero-Knowledge key) survives one.
+	ID string `json:"id,omitempty"`
 }
 
+// refreshEarly: refresh a minute before expiry, so a request doesn't race it.
+const refreshEarly = 60 * time.Second
+
+// NeedsRefresh reports whether the access token has run out (or nearly).
+func (s Session) NeedsRefresh() bool {
+	return s.RefreshToken != "" && s.ExpiresAt != 0 &&
+		time.Now().Add(refreshEarly).Unix() >= s.ExpiresAt
+}
+
+// Identity names the sign-in: its ID, or for a plain token the token.
+func (s Session) Identity() string {
+	if s.ID != "" {
+		return s.ID
+	}
+	return s.AccessToken
+}
+
+// Save stores a plain token (a personal access token).
+func (s *Store) Save(token string) error {
+	return s.saveRaw(token)
+}
+
+// SaveSession stores a sign-in with its refresh token.
+func (s *Store) SaveSession(sess Session) error {
+	b, err := json.Marshal(sess)
+	if err != nil {
+		return fmt.Errorf("encode credential: %w", err)
+	}
+	return s.saveRaw(string(b))
+}
+
+// Load returns the stored access token.
 func (s *Store) Load() (string, error) {
-	if token, err := keyring.Get(keyringService, s.name); err == nil {
-		return token, nil
+	sess, err := s.LoadSession()
+	return sess.AccessToken, err
+}
+
+// LoadSession returns the stored sign-in. A plain stored token (a personal
+// access token, or a login from before refresh tokens) is a Session with
+// only AccessToken set.
+func (s *Store) LoadSession() (Session, error) {
+	raw, err := s.loadRaw()
+	if err != nil {
+		return Session{}, err
+	}
+	raw = strings.TrimSpace(raw)
+	if strings.HasPrefix(raw, "{") {
+		var sess Session
+		if err := json.Unmarshal([]byte(raw), &sess); err != nil || sess.AccessToken == "" {
+			return Session{}, errors.New("stored credential is unreadable; run `quillink login` again")
+		}
+		return sess, nil
+	}
+	return Session{AccessToken: raw}, nil
+}
+
+func (s *Store) saveRaw(value string) error {
+	if err := keyring.Set(keyringService, s.name, value); err == nil {
+		return nil
+	}
+	return s.saveToFile(value)
+}
+
+func (s *Store) loadRaw() (string, error) {
+	if value, err := keyring.Get(keyringService, s.name); err == nil {
+		return value, nil
 	}
 	return s.loadFromFile()
 }

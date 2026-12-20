@@ -118,27 +118,69 @@ func resolveAPIBase() string {
 // credential, in that precedence order (see CLI Access Confluence page,
 // "Authentication" and "Local credential storage").
 func resolveToken() string {
+	return resolveSession().AccessToken
+}
+
+// resolveSession is resolveToken's sign-in: a given token as-is, else the
+// stored one, refreshed first when its access token has run out.
+func resolveSession() auth.Session {
 	if tokenFlag != "" {
-		return tokenFlag
+		return auth.Session{AccessToken: tokenFlag}
 	}
 	if env := os.Getenv("QUILLINK_TOKEN"); env != "" {
-		return env
+		return auth.Session{AccessToken: env}
 	}
-	if token, ok := sessionTokens.get(resolveWorkspaceName()); ok {
-		return token
+	name := resolveWorkspaceName()
+	sess, ok := sessionTokens.get(name)
+	if !ok {
+		stored, err := storeForCurrent().LoadSession()
+		if err != nil {
+			return auth.Session{}
+		}
+		sess = stored
 	}
-	token, err := storeForCurrent().Load()
+	if sess.NeedsRefresh() {
+		if next, err := refreshStored(sess); err == nil {
+			sess = next
+		}
+	}
+	if shellActive && sess.AccessToken != "" {
+		sessionTokens.set(name, sess)
+	}
+	return sess
+}
+
+// refreshStored refreshes the current stored sign-in and remembers the new
+// pair for the session.
+func refreshStored(sess auth.Session) (auth.Session, error) {
+	if sess.ClientID == "" {
+		sess.ClientID = resolveClientID()
+	}
+	next, err := auth.Refresh(client.New(resolveAPIBase(), ""), storeForCurrent(), sess)
 	if err != nil {
-		return ""
+		return sess, err
 	}
-	if shellActive && token != "" {
-		sessionTokens.set(resolveWorkspaceName(), token)
+	if shellActive {
+		sessionTokens.set(resolveWorkspaceName(), next)
 	}
-	return token
+	return next, nil
 }
 
 func newClient() *client.Client {
-	return client.New(resolveAPIBase(), resolveToken())
+	sess := resolveSession()
+	c := client.New(resolveAPIBase(), sess.AccessToken)
+	if sess.RefreshToken != "" {
+		// A stored login: a 401 means its hour ran out mid-way.
+		c.Refresh = func() (string, error) {
+			next, err := refreshStored(sess)
+			if err != nil {
+				return "", err
+			}
+			sess = next
+			return next.AccessToken, nil
+		}
+	}
+	return c
 }
 
 // resolveClientID applies the --client-id flag / QUILLINK_CLIENT_ID env

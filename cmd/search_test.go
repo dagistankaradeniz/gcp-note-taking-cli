@@ -5,6 +5,8 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"testing"
+
+	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/auth"
 )
 
 func TestSearchQuery(t *testing.T) {
@@ -42,27 +44,27 @@ func TestSkippedKinds(t *testing.T) {
 	}
 }
 
-func TestRevokeToken(t *testing.T) {
+func TestRevokeSession(t *testing.T) {
 	status := http.StatusNoContent
-	var path, auth string
+	var path, authHeader string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		path, auth = r.Method+" "+r.URL.Path, r.Header.Get("Authorization")
+		path, authHeader = r.Method+" "+r.URL.Path, r.Header.Get("Authorization")
 		w.WriteHeader(status)
 	}))
 	defer srv.Close()
 
-	if err := revokeToken(srv.URL, "tok"); err != nil {
+	if err := revokeSession(srv.URL, nil, auth.Session{AccessToken: "tok"}); err != nil {
 		t.Fatal(err)
 	}
-	if path != "POST /v1/auth/revoke" || auth != "Bearer tok" {
-		t.Errorf("request = %q, %q", path, auth)
+	if path != "POST /v1/auth/revoke" || authHeader != "Bearer tok" {
+		t.Errorf("request = %q, %q", path, authHeader)
 	}
 	status = http.StatusUnauthorized
-	if err := revokeToken(srv.URL, "tok"); err != nil {
+	if err := revokeSession(srv.URL, nil, auth.Session{AccessToken: "tok"}); err != nil {
 		t.Errorf("an already dead token should count as revoked: %v", err)
 	}
 	status = http.StatusInternalServerError
-	if err := revokeToken(srv.URL, "tok"); err == nil {
+	if err := revokeSession(srv.URL, nil, auth.Session{AccessToken: "tok"}); err == nil {
 		t.Error("a server error should be reported")
 	}
 }

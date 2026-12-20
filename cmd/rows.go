@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/charmbracelet/x/ansi"
+	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/auth"
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/session"
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/shell"
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/ui"
@@ -250,23 +251,23 @@ var sessionTokens tokenMemo
 
 type tokenMemo struct {
 	sync.Mutex
-	byWorkspace map[string]string
+	byWorkspace map[string]auth.Session
 }
 
-func (t *tokenMemo) get(workspace string) (string, bool) {
+func (t *tokenMemo) get(workspace string) (auth.Session, bool) {
 	t.Lock()
 	defer t.Unlock()
-	token, ok := t.byWorkspace[workspace]
-	return token, ok
+	sess, ok := t.byWorkspace[workspace]
+	return sess, ok
 }
 
-func (t *tokenMemo) set(workspace, token string) {
+func (t *tokenMemo) set(workspace string, sess auth.Session) {
 	t.Lock()
 	defer t.Unlock()
 	if t.byWorkspace == nil {
-		t.byWorkspace = map[string]string{}
+		t.byWorkspace = map[string]auth.Session{}
 	}
-	t.byWorkspace[workspace] = token
+	t.byWorkspace[workspace] = sess
 }
 
 // forget is for after a sign-in changes: what was listed goes too.

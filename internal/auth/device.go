@@ -41,14 +41,14 @@ func (p PlainLogin) Waiting() func() {
 // resolved by the caller (see cmd.resolveClientID) -- this package doesn't
 // know about flags/env vars. With openBrowser the sign-in page opens on
 // its own, code filled in; the link is shown either way.
-func Login(c *client.Client, clientID string, openBrowser bool, view LoginView) (string, error) {
+func Login(c *client.Client, clientID string, openBrowser bool, view LoginView) (Session, error) {
 	var codeResp client.DeviceCodeResponse
 	err := c.PostPublic("/api/oauth/device/code", client.DeviceCodeRequest{
 		ClientID: clientID,
 		Scope:    client.CLIScopes,
 	}, &codeResp)
 	if err != nil {
-		return "", fmt.Errorf("start device login: %w", err)
+		return Session{}, fmt.Errorf("start device login: %w", err)
 	}
 
 	opened := openBrowser && browser.Open(codeResp.VerificationURIComplete) == nil
@@ -73,7 +73,7 @@ func Login(c *client.Client, clientID string, openBrowser bool, view LoginView) 
 		}, &tokenResp)
 
 		if err == nil {
-			return tokenResp.AccessToken, nil
+			return SessionFrom(tokenResp, clientID, ""), nil
 		}
 
 		apiErr, ok := err.(*client.APIError)
@@ -91,11 +91,11 @@ func Login(c *client.Client, clientID string, openBrowser bool, view LoginView) 
 			interval += 5 * time.Second
 			continue
 		case "access_denied":
-			return "", fmt.Errorf("login denied in the browser")
+			return Session{}, fmt.Errorf("login denied in the browser")
 		default:
-			return "", fmt.Errorf("device login failed: %s", apiErr.Detail)
+			return Session{}, fmt.Errorf("device login failed: %s", apiErr.Detail)
 		}
 	}
 
-	return "", fmt.Errorf("device code expired before login was confirmed")
+	return Session{}, fmt.Errorf("device code expired before login was confirmed")
 }

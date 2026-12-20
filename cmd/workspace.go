@@ -81,10 +81,16 @@ var workspaceLoginCmd = &cobra.Command{
 				cid = resolveClientID()
 			}
 			c := client.New(w.APIBase, "")
-			token, err = auth.Login(c, cid, shouldOpenBrowser(), loginView())
+			sess, err := auth.Login(c, cid, shouldOpenBrowser(), loginView())
 			if err != nil {
 				return err
 			}
+			auth.NewStoreFor(name).DeleteSecretKeys()
+			if err := auth.NewStoreFor(name).SaveSession(sess); err != nil {
+				return fmt.Errorf("save credential: %w", err)
+			}
+			success("Logged in to workspace %q.", name)
+			return nil
 		}
 		auth.NewStoreFor(name).DeleteSecretKeys()
 		if err := auth.NewStoreFor(name).Save(token); err != nil {
@@ -183,8 +189,8 @@ skips the question, and scripts and CI must pass it.`,
 		// Like logout: revoke first, so no live token outlives the
 		// workspace. An unreachable server mustn't stop the removal.
 		store := auth.NewStoreFor(name)
-		token, _ := store.Load()
-		revoked := token == "" || revokeToken(w.APIBase, token) == nil
+		sess, _ := store.LoadSession()
+		revoked := sess.AccessToken == "" || revokeSession(w.APIBase, store, sess) == nil
 		store.DeleteSecretKeys()
 		_ = store.Delete()
 		success("Workspace %q removed.", name)
