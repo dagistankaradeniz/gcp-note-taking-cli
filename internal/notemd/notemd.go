@@ -117,6 +117,74 @@ func renderList(n map[string]any, ordered bool, depth int) []string {
 	return lines
 }
 
+// renderTaskList renders a checklist as GFM task items: "- [x] done".
+func renderTaskList(n map[string]any, depth int) []string {
+	var lines []string
+	indent := strings.Repeat("  ", depth)
+	for _, item := range children(n) {
+		if str(item, "type") != "taskItem" {
+			continue
+		}
+		box := "[ ]"
+		if checked, _ := attrs(item)["checked"].(bool); checked {
+			box = "[x]"
+		}
+		itemLines := renderBlock(item, depth+1)
+		if len(itemLines) == 0 {
+			lines = append(lines, indent+"- "+box)
+			continue
+		}
+		lines = append(lines, indent+"- "+box+" "+strings.TrimLeft(itemLines[0], " \t\n\r\v\f"))
+		lines = append(lines, itemLines[1:]...)
+	}
+	return lines
+}
+
+// cellText renders one table cell on one line (Markdown tables can't hold
+// line breaks or bare pipes).
+func cellText(cell map[string]any) string {
+	var parts []string
+	for _, line := range renderBlock(cell, 0) {
+		if line != "" {
+			parts = append(parts, line)
+		}
+	}
+	return strings.TrimSpace(strings.ReplaceAll(strings.Join(parts, " "), "|", "\\|"))
+}
+
+// renderTable renders a table as a GFM table; its first row is the header.
+func renderTable(n map[string]any) []string {
+	var rows [][]string
+	width := 0
+	for _, row := range children(n) {
+		if str(row, "type") != "tableRow" {
+			continue
+		}
+		var cells []string
+		for _, cell := range children(row) {
+			cells = append(cells, cellText(cell))
+		}
+		if len(cells) > width {
+			width = len(cells)
+		}
+		rows = append(rows, cells)
+	}
+	if len(rows) == 0 {
+		return nil
+	}
+	line := func(cells []string) string {
+		for len(cells) < width {
+			cells = append(cells, "")
+		}
+		return "| " + strings.Join(cells, " | ") + " |"
+	}
+	lines := []string{line(rows[0]), "|" + strings.Repeat(" --- |", width)}
+	for _, row := range rows[1:] {
+		lines = append(lines, line(row))
+	}
+	return lines
+}
+
 func renderBlock(n map[string]any, depth int) []string {
 	var lines []string
 	for _, child := range children(n) {
@@ -155,6 +223,12 @@ func renderBlock(n map[string]any, depth int) []string {
 			lines = append(lines, renderList(child, false, depth)...)
 		case "orderedList":
 			lines = append(lines, renderList(child, true, depth)...)
+		case "taskList":
+			lines = append(lines, renderTaskList(child, depth)...)
+		case "table":
+			if table := renderTable(child); table != nil {
+				lines = append(lines, strings.Join(table, "\n"))
+			}
 		case "horizontalRule":
 			lines = append(lines, "---")
 		case "mathBlock":
