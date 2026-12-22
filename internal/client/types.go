@@ -128,8 +128,6 @@ type Folder struct {
 	CreatedAt   string  `json:"created_at"`
 	UpdatedAt   string  `json:"updated_at"`
 	SharedCount int     `json:"shared_count"`
-	// Set when the notebook is a project.
-	Project *Project `json:"project,omitempty"`
 }
 
 type FolderListResponse struct {

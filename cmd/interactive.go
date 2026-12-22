@@ -93,7 +93,6 @@ func shellSuggestions() []banner.Suggestion {
 		{Command: "note create", Args: "<title>", Desc: "start a note"},
 		{Command: "task list", Args: "--open", Desc: "your open tasks"},
 		{Command: "task create", Args: "<title>", Desc: "add a task"},
-		{Command: "project list", Desc: "your projects"},
 		{Command: "tag list", Desc: "tags and counts"},
 		{Command: "folder list", Desc: "your folders"},
 		{Command: "whoami", Desc: "who's signed in"},
