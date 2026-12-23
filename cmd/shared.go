@@ -17,7 +17,7 @@ var sharedCmd = &cobra.Command{
 
 var sharedListCmd = &cobra.Command{
 	Use:   "list",
-	Short: "List notes shared with you (received copies), most recent first",
+	Short: "List notes shared with you, read live from their owners, most recent first",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		c := newClient()
 		var resp client.SharedNoteListResponse
