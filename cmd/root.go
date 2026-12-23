@@ -101,6 +101,9 @@ func storeForCurrent() *auth.Store {
 // the active workspace's api_base / built-in default, in that precedence
 // order.
 func resolveAPIBase() string {
+	if webMode != nil {
+		return webMode.APIBase
+	}
 	if apiBase != "" {
 		return apiBase
 	}
@@ -124,6 +127,9 @@ func resolveToken() string {
 // resolveSession is resolveToken's sign-in: a given token as-is, else the
 // stored one, refreshed first when its access token has run out.
 func resolveSession() auth.Session {
+	if webMode != nil {
+		return auth.Session{AccessToken: webMode.Token()}
+	}
 	if tokenFlag != "" {
 		return auth.Session{AccessToken: tokenFlag}
 	}

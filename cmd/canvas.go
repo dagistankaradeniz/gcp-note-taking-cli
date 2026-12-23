@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -19,6 +20,7 @@ import (
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/client"
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/output"
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/progress"
+	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/webio"
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/zkcrypto"
 	"github.com/spf13/cobra"
 )
@@ -419,6 +421,13 @@ func orDefault(s, def string) string {
 func writeImage(path string, write func(io.Writer) error) error {
 	if path == "-" {
 		return write(os.Stdout)
+	}
+	if webio.Enabled() {
+		var buf bytes.Buffer
+		if err := write(&buf); err != nil {
+			return err
+		}
+		return downloaded(path, buf.Bytes())
 	}
 	target, err := filepath.Abs(path)
 	if err != nil {

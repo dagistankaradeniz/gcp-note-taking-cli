@@ -92,12 +92,13 @@ func highlight(line string, classify func(words []string) []Kind) string {
 
 func paint(k Kind, s string) string {
 	switch k {
+	// zsh-syntax-highlighting's colours, as oh-my-zsh users know them.
 	case Command:
-		return ui.Fg(ui.Brand, s, false)
+		return ui.Fg(ui.Green, s, true)
 	case Flag:
-		return ui.Fg(ui.Green, s, false)
+		return ui.Fg(ui.Accent, s, false)
 	case Arg:
-		return ui.Fg(ui.Cyan, s, false)
+		return ui.Fg(ui.Brand, s, false)
 	case Unknown:
 		return ui.Fg(ui.Red, s, false)
 	}

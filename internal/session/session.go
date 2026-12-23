@@ -26,6 +26,7 @@ import (
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/shell"
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/style"
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/ui"
+	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/webio"
 )
 
 // Suggestion is one entry of the dropdown under the input.
@@ -88,8 +89,19 @@ type Host struct {
 	// other every IntroEvery; the last one stays. A key skips to it.
 	IntroFrames []string
 	IntroEvery  time.Duration
+	// Relayout, when set, draws the banner again for a new window width,
+	// so it never wraps after a resize (or a zoom in the web terminal).
+	Relayout func(width int) string
 	// Corner is pinned to the top-right of the window (version, build).
 	Corner string
+	// Input and Output are the terminal; os.Stdin and os.Stdout when nil.
+	// The web terminal passes its own (see Web).
+	Input  io.Reader
+	Output io.Writer
+	// Width and Height, when set, are the window's size to start with,
+	// for a terminal the session can't ask (the web terminal). Resize
+	// tells it of later changes.
+	Width, Height int
 }
 
 // ErrInterrupted is returned by Run when the user pressed Ctrl+C twice
@@ -256,9 +268,18 @@ const (
 
 func promptStyle() lipgloss.Style { return lipgloss.NewStyle().Foreground(ui.Brand).Bold(true) }
 
+// prompt is the command line's prompt, in oh-my-zsh's colours (its
+// default theme): a green arrow and the program in bold cyan.
+func prompt() string {
+	return ui.Fg(ui.Green, "➜", true) + "  " + ui.Fg(ui.Cyan, "quillink", true) + " "
+}
+
+// promptW is prompt's width in columns.
+const promptW = 12
+
 func newModel(h Host) model {
 	in := textinput.New()
-	in.Prompt = promptStyle().Render("› ")
+	in.Prompt = prompt()
 	in.Placeholder = "type a command, or help"
 	in.Focus()
 	sec := textinput.New()
@@ -371,6 +392,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
+		// Still showing the banner: draw it for the new width (the
+		// animation, if still playing, jumps to its end).
+		if len(m.intro) > 0 && m.host.Relayout != nil && msg.Width != m.width && m.width > 0 {
+			m.intro, m.introAt = []string{m.host.Relayout(msg.Width)}, 0
+		}
 		m.width, m.height = msg.Width, msg.Height
 		ui.SetWidth(msg.Width)
 		m.input.SetWidth(max(msg.Width-8, 10))
@@ -673,7 +699,7 @@ func (m model) submit() (tea.Model, tea.Cmd) {
 	if m.host.History != nil {
 		m.host.History.Add(line)
 	}
-	m.add(typed + ui.Render(promptStyle().Render("› ")+highlight(line, m.host.Classify)))
+	m.add(typed + ui.Render(prompt()+highlight(line, m.host.Classify)))
 	m.showCached(line)
 	m.follow = true
 	m.running = line
@@ -682,9 +708,50 @@ func (m model) submit() (tea.Model, tea.Cmd) {
 	return m, tea.Batch(run, m.startTicking())
 }
 
+// Resize tells a running session the window's new size, for a terminal
+// it can't ask (the web terminal). It reports whether one was running.
+func Resize(width, height int) bool {
+	return send(tea.WindowSizeMsg{Width: width, Height: height})
+}
+
+// captureWeb is capture in the web terminal: stdout and stderr reach the
+// page, which keeps them for webio.Drain, read here while fn runs.
+func captureWeb(fn func() Outcome) Outcome {
+	webio.Drain() // anything written outside a command is not its output
+	done := make(chan struct{})
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		t := time.NewTicker(webDrainEvery)
+		defer t.Stop()
+		for {
+			select {
+			case <-done:
+				if b := webio.Drain(); len(b) > 0 {
+					send(outputMsg(b))
+				}
+				return
+			case <-t.C:
+				if b := webio.Drain(); len(b) > 0 {
+					send(outputMsg(b))
+				}
+			}
+		}
+	}()
+	outcome := fn()
+	close(done)
+	<-finished
+	return outcome
+}
+
+const webDrainEvery = 25 * time.Millisecond
+
 // capture runs fn with stdout and stderr going to the session, line by
 // line, in the order they were written.
 func capture(fn func() Outcome) Outcome {
+	if webio.Enabled() {
+		return captureWeb(fn)
+	}
 	r, w, err := os.Pipe()
 	if err != nil {
 		return fn()
@@ -905,14 +972,14 @@ func (m model) bottom() string {
 			nameW = max(nameW, ansi.StringWidth(s.Text))
 		}
 		for i, s := range m.sugs {
-			c := ui.Brand
+			c := ui.Green
 			if strings.HasPrefix(s.Text, "-") {
-				c = ui.Green
+				c = ui.Accent
 			}
 			pad := strings.Repeat(" ", nameW-ansi.StringWidth(s.Text))
 			marker := "  "
 			if i == m.sel {
-				marker = ui.Fg(ui.Brand, "› ", true)
+				marker = ui.Fg(ui.Green, "➜ ", true)
 			}
 			line := marker + ui.Fg(c, s.Text, i == m.sel) + pad + "  " + ui.Fg(ui.Muted, s.Desc, false)
 			b.WriteString(ansi.Truncate(line, w, "…") + "\n")
@@ -929,8 +996,7 @@ func (m model) fieldWidth() int { return max(m.width, 20) - 4 }
 // field draws the input line -- prompt and coloured value, scrolled so
 // the cursor stays in view -- and the cursor's column within it.
 func (m model) field(width int) (string, int) {
-	prompt := promptStyle().Render("› ")
-	const promptW = 2
+	prompt := prompt()
 	v := m.input.Value()
 	if v == "" {
 		return prompt + ui.Fg(ui.Subtle, m.input.Placeholder, false), promptW
@@ -1063,10 +1129,21 @@ func commandName(line string) string {
 // Run starts the session and blocks until the user leaves it.
 func Run(h Host) error {
 	m := newModel(h)
-	p := tea.NewProgram(m, tea.WithOutput(os.Stdout), tea.WithInput(os.Stdin))
+	var in io.Reader = os.Stdin
+	var out io.Writer = os.Stdout
+	if h.Input != nil {
+		in = h.Input
+	}
+	if h.Output != nil {
+		out = h.Output
+	}
+	p := tea.NewProgram(m, tea.WithOutput(out), tea.WithInput(in))
 	activeMu.Lock()
 	active = p
 	activeMu.Unlock()
+	if h.Width > 0 && h.Height > 0 {
+		go p.Send(tea.WindowSizeMsg{Width: h.Width, Height: h.Height})
+	}
 	progress.SetSink(Sink{})
 	defer func() {
 		progress.SetSink(nil)

@@ -3,12 +3,12 @@ package cmd
 import (
 	"errors"
 	"fmt"
+	"io"
 	"math/rand/v2"
 	"os"
 	"os/signal"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/banner"
@@ -25,7 +25,7 @@ import (
 )
 
 // Bare `quillink` on an interactive terminal opens a session: the
-// animated banner, then a `quillink ›` prompt that runs subcommands
+// animated banner, then a `➜  quillink` prompt that runs subcommands
 // without the `quillink` prefix. Anything non-interactive (a pipe, a
 // script, --json) keeps the old behaviour of printing help, so scripts
 // never see the banner. One-shot `quillink note list` is unchanged.
@@ -104,24 +104,13 @@ func shellSuggestions() []banner.Suggestion {
 }
 
 func runShell() error {
-	shellActive = true
-	defer func() {
-		zkSessionWipe()
-		shellActive = false
-	}()
-
-	p := style.For(os.Stdout)
-	cols := terminalColumns()
-	intro := introFrames(p, cols)
-
 	// Asked before the session owns the keyboard: the answer comes back
 	// on stdin.
-	ui.SetDark(ui.Dark())
-	ui.SetWidth(cols)
+	dark := ui.Dark()
 
 	// A terminal hang-up or kill still clears unlocked keys.
 	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, syscall.SIGTERM, syscall.SIGHUP)
+	signal.Notify(sig, hangupSignals...)
 	defer signal.Stop(sig)
 	go func() {
 		if _, ok := <-sig; ok {
@@ -130,25 +119,7 @@ func runShell() error {
 		}
 	}()
 
-	// No separate network spinner: the session already shows the running
-	// command with its own.
-	client.Busy = nil
-	client.KeepConnections()
-	output.Listed = rememberRows
-	defer func() { output.Listed = nil }()
-
-	err := session.Run(session.Host{
-		Run:          runSessionLine,
-		Suggest:      suggestShellLine,
-		Status:       sessionStatus,
-		RefreshAfter: changesStatus,
-		Cacheable:    cacheableLine,
-		History:      shell.NewHistory(shellHistoryLimit),
-		Classify:     classifyShellWords,
-		IntroFrames:  intro,
-		IntroEvery:   banner.PlayDuration / time.Duration(len(intro)),
-		Corner:       banner.VersionLine(bannerInfo()),
-	})
+	err := runSession(sessionOptions{width: terminalColumns(), dark: dark})
 	if errors.Is(err, session.ErrInterrupted) {
 		zkSessionWipe()
 		os.Exit(130)
@@ -156,17 +127,82 @@ func runShell() error {
 	return err
 }
 
+// onProduction: commands go to the production service.
+func onProduction() bool {
+	if webMode != nil {
+		return webMode.Production
+	}
+	return resolveAPIBase() == client.DefaultAPIBase
+}
+
+// sessionOptions is the terminal a session runs on: the real one (zero
+// values) or the web terminal's.
+type sessionOptions struct {
+	input         io.Reader
+	output        io.Writer
+	width, height int
+	dark          bool
+	history       []string
+	onHistory     func(string)
+}
+
+// runSession is the session itself, the same on a real terminal and in
+// the web terminal.
+func runSession(o sessionOptions) error {
+	shellActive = true
+	defer func() {
+		zkSessionWipe()
+		shellActive = false
+	}()
+
+	p := style.For(os.Stdout)
+	cols := o.width
+	// One network for the session, so a resize redraws the same one.
+	net := banner.NewNetwork(rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
+	intro := introFrames(p, cols, net)
+	ui.SetDark(o.dark)
+	ui.SetWidth(cols)
+
+	// No separate network spinner: the session already shows the running
+	// command with its own.
+	client.Busy = nil
+	client.KeepConnections()
+	output.Listed = rememberRows
+	defer func() { output.Listed = nil }()
+
+	history := shell.NewHistory(shellHistoryLimit)
+	history.Seed(o.history)
+	history.OnAdd = o.onHistory
+
+	return session.Run(session.Host{
+		Run:          runSessionLine,
+		Suggest:      suggestShellLine,
+		Status:       sessionStatus,
+		RefreshAfter: changesStatus,
+		Cacheable:    cacheableLine,
+		History:      history,
+		Classify:     classifyShellWords,
+		IntroFrames:  intro,
+		Relayout:     func(w int) string { return introFinal(p, w, net) },
+		IntroEvery:   banner.PlayDuration / time.Duration(len(intro)),
+		Corner:       banner.VersionLine(bannerInfo()),
+		Input:        o.input,
+		Output:       o.output,
+		Width:        o.width,
+		Height:       o.height,
+	})
+}
+
 // introFrames is the banner the session opens with, one entry per frame
 // of the network animation (just the last when it's off or the window is
 // too narrow for the network). The session plays them full-window, so
 // nothing is drawn into the terminal's own scrollback. The version line is
 // left out: the session pins it top right.
-func introFrames(p style.Palette, cols int) []string {
+func introFrames(p style.Palette, cols int, net banner.Network) []string {
 	body := banner.Compose(p, banner.Info{}, cols, shellSuggestions())
 	if cols < banner.Width {
 		return []string{body}
 	}
-	net := banner.NewNetwork(rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
 	frames := []banner.Frame{net.Final()}
 	if os.Getenv("QUILLINK_NO_ANIMATION") == "" {
 		frames = append(net.Frames(), net.Final())
@@ -176,6 +212,15 @@ func introFrames(p style.Palette, cols int) []string {
 		out[i] = "\n" + strings.Join(net.Render(p, f), "\n") + "\n" + body
 	}
 	return out
+}
+
+// introFinal is the banner's last frame for a window cols wide.
+func introFinal(p style.Palette, cols int, net banner.Network) string {
+	body := banner.Compose(p, banner.Info{}, cols, shellSuggestions())
+	if cols < banner.Width {
+		return body
+	}
+	return "\n" + strings.Join(net.Render(p, net.Final()), "\n") + "\n" + body
 }
 
 // runSessionLine runs one line typed in the session: a built-in, or a
@@ -242,7 +287,7 @@ func changesStatus(line string) bool {
 // signed in, and what's unlocked. It's read from local state plus one
 // /v1/status call, never more.
 func sessionStatus() session.Status {
-	st := session.Status{Workspace: workspaceLabel(), Production: resolveAPIBase() == client.DefaultAPIBase}
+	st := session.Status{Workspace: workspaceLabel(), Production: onProduction()}
 	owner := zkSessionOwner()
 	if zkSession.get(owner) != nil {
 		st.Unlocked = append(st.Unlocked, "Zero-Knowledge")

@@ -171,7 +171,7 @@ func panelLines(p style.Palette, suggestions []Suggestion) []line {
 	out := []line{{p.Bold("Suggested"), 9}}
 	for _, s := range suggestions {
 		plain := strings.TrimSpace(s.Command + " " + s.Args)
-		text := p.Brand(s.Command)
+		text := p.Command(s.Command)
 		if s.Args != "" {
 			text += " " + p.Arg(s.Args)
 		}

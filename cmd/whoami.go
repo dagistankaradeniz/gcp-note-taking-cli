@@ -66,6 +66,9 @@ func credentialName(kind string) string {
 // workspaceLabel names where commands go: the workspace, or the default
 // sign-in (plus its server when it isn't the usual one).
 func workspaceLabel() string {
+	if webMode != nil {
+		return "web"
+	}
 	name := resolveWorkspaceName()
 	if name == "" {
 		name = "default"

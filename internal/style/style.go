@@ -107,6 +107,10 @@ func (p Palette) Dim(s string) string { return p.wrap("2", s) }
 // Grey is a mid grey, for network edges.
 func (p Palette) Grey(s string) string { return p.wrap("38;5;245", s) }
 
+// Command colours a command name: bold green, as oh-my-zsh shows a valid
+// command.
+func (p Palette) Command(s string) string { return p.wrap("1;32", s) }
+
 // Arg colours positional arguments in help text.
 func (p Palette) Arg(s string) string { return p.wrap("36", s) }
 

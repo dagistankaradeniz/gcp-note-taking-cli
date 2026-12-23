@@ -7,7 +7,9 @@ import (
 	"path/filepath"
 
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/output"
+	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/style"
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/ui"
+	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/webio"
 	"github.com/spf13/cobra"
 )
 
@@ -27,6 +29,17 @@ var outState struct {
 	tmp    *os.File
 	target string
 	stdout *os.File
+	web    bool // the web terminal: stdout is downloaded (webio)
+}
+
+// downloaded offers data as a download in the web terminal and says so.
+func downloaded(path string, data []byte) error {
+	name, err := webio.Download(path, data)
+	if err != nil {
+		return err
+	}
+	ui.Success(os.Stderr, "Downloaded "+name)
+	return nil
 }
 
 func init() {
@@ -40,7 +53,10 @@ func init() {
 // prepareOutput resolves the format and, for --out, points stdout at a
 // private temporary file next to the target; finishOutput moves it into
 // place only when the command succeeds.
-func prepareOutput(_ *cobra.Command, _ []string) error {
+func prepareOutput(c *cobra.Command, _ []string) error {
+	if err := webOnlyAccount(c); err != nil {
+		return err
+	}
 	format := output.FormatTable
 	switch {
 	case outputFlag != "":
@@ -62,6 +78,13 @@ func prepareOutput(_ *cobra.Command, _ []string) error {
 	startProgress()
 
 	if outFile == "" {
+		return nil
+	}
+	if webio.Enabled() {
+		// No files in a browser: stdout is kept and downloaded.
+		webio.Redirect(true)
+		style.TreatAsTerminal(os.Stderr)
+		outState.web, outState.target = true, outFile
 		return nil
 	}
 	target, err := filepath.Abs(outFile)
@@ -93,6 +116,16 @@ func finishOutput(runErr error) error {
 		output.SetFormat(output.FormatTable)
 		jsonOutput = false
 	}()
+	if outState.web {
+		outState.web = false
+		data := webio.TakeRedirected()
+		webio.Redirect(false)
+		style.TreatAsTerminal(os.Stdout, os.Stderr)
+		if runErr != nil {
+			return runErr
+		}
+		return downloaded(outState.target, data)
+	}
 	tmp := outState.tmp
 	if tmp == nil {
 		return runErr

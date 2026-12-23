@@ -10,6 +10,7 @@ import (
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/client"
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/notemd"
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/progress"
+	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/webio"
 	"github.com/spf13/cobra"
 )
 
@@ -93,6 +94,9 @@ default; redirect or use --out.`,
 
 func writeExport(data []byte) error {
 	if noteExportOut != "" {
+		if webio.Enabled() {
+			return downloaded(noteExportOut, data)
+		}
 		return os.WriteFile(noteExportOut, data, 0o600)
 	}
 	_, err := os.Stdout.Write(data)

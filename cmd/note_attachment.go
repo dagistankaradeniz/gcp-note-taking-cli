@@ -14,6 +14,7 @@ import (
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/output"
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/progress"
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/ui"
+	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/webio"
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/zkcrypto"
 	"github.com/spf13/cobra"
 )
@@ -162,6 +163,9 @@ file or a password.`,
 		if noteAttachmentDownloadOut == "" {
 			_, err = os.Stdout.Write(plain)
 			return err
+		}
+		if webio.Enabled() {
+			return downloaded(noteAttachmentDownloadOut, plain)
 		}
 		if err := os.WriteFile(noteAttachmentDownloadOut, plain, 0o600); err != nil {
 			return err

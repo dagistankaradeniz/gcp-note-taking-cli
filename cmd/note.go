@@ -20,6 +20,9 @@ func init() {
 }
 
 func isTerminalStdin() bool {
+	if webMode != nil {
+		return true
+	}
 	return term.IsTerminal(int(os.Stdin.Fd()))
 }
 

@@ -47,13 +47,13 @@ func TestCommandStaysPinnedWhileReadingItsOutput(t *testing.T) {
 	}
 	m, _ = m.Update(doneMsg{outcome: Ran})
 	first := func() string { r, _, _ := strings.Cut(pane(m), "\n"); return r }
-	if !strings.HasPrefix(first(), "› note list ┄") {
+	if !strings.HasPrefix(first(), "➜  quillink note list ┄") {
 		t.Fatalf("want the command pinned, got %q", first())
 	}
 	for range 20 {
 		m, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyPgUp})
 	}
-	if strings.Contains(first(), "┄") || !strings.HasPrefix(first(), "› note list") {
+	if strings.Contains(first(), "┄") || !strings.HasPrefix(first(), "➜  quillink note list") {
 		t.Fatalf("at the command itself nothing is pinned, got %q", first())
 	}
 }

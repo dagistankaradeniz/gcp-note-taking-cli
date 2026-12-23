@@ -7,6 +7,20 @@ package shell
 type History struct {
 	entries []string // oldest first
 	limit   int
+	// OnAdd, when set, hears every entry recorded: the web terminal keeps
+	// a tab's history across its sessions with it.
+	OnAdd func(entry string)
+}
+
+// Seed records earlier entries, oldest first, through the same rules as
+// Add (without OnAdd).
+func (h *History) Seed(entries []string) {
+	on := h.OnAdd
+	h.OnAdd = nil
+	for _, e := range entries {
+		h.Add(e)
+	}
+	h.OnAdd = on
 }
 
 // NewHistory keeps at most limit entries.
@@ -25,6 +39,9 @@ func (h *History) Add(entry string) {
 	h.entries = append(h.entries, entry)
 	if len(h.entries) > h.limit {
 		h.entries = h.entries[1:]
+	}
+	if h.OnAdd != nil {
+		h.OnAdd(entry)
 	}
 }
 

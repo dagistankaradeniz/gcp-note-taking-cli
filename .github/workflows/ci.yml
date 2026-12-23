@@ -49,6 +49,13 @@ jobs:
           GOOS=darwin  GOARCH=arm64 go build -o /tmp/xcompile/darwin_arm64 .
           GOOS=windows GOARCH=amd64 go build -o /tmp/xcompile/windows_amd64.exe .
 
+      # The web app's terminal: this CLI compiled to WebAssembly (web/).
+      - name: Web terminal build
+        working-directory: web
+        run: |
+          GOOS=js GOARCH=wasm go vet .
+          ./build.sh /tmp/web-terminal
+
   license-check:
     name: Dependency License Check
     runs-on: ubuntu-latest
