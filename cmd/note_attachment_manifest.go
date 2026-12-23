@@ -1,7 +1,7 @@
 package cmd
 
 import (
-	"crypto/sha256"
+	"crypto/sha512"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -17,7 +17,7 @@ import (
 
 // An encrypted note's attachment manifest (workspace
 // CANVAS_IMAGE_ATTACHMENTS_PLAN.md, "note attachment integrity"): the
-// sha256 of each plain file, sealed with the note's own key by the app
+// sha512 of each plain file, sealed with the note's own key by the app
 // that uploaded it, so a server that swaps in another of the account's
 // files is caught. The web's lib/attachmentManifest.ts.
 type attachmentManifest struct {
@@ -25,18 +25,18 @@ type attachmentManifest struct {
 	Files map[string]string `json:"files"`
 }
 
-var sha256HexPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
+var sha512HexPattern = regexp.MustCompile(`^[0-9a-f]{128}$`)
 
 var errManifestUnreadable = fmt.Errorf("this note's list of files can't be checked, so its files won't be saved")
 
 // parseManifest checks a decrypted manifest's shape.
 func parseManifest(plain string) (attachmentManifest, error) {
 	var m attachmentManifest
-	if json.Unmarshal([]byte(plain), &m) != nil || m.V != 1 || m.Files == nil {
+	if json.Unmarshal([]byte(plain), &m) != nil || m.V != 2 || m.Files == nil {
 		return m, errManifestUnreadable
 	}
 	for _, h := range m.Files {
-		if !sha256HexPattern.MatchString(h) {
+		if !sha512HexPattern.MatchString(h) {
 			return m, errManifestUnreadable
 		}
 	}
@@ -51,7 +51,7 @@ func verifyFile(m attachmentManifest, attachmentID string, plain []byte) error {
 		ui.Notice(os.Stderr, "Warning: this file isn't in the note's list of files.")
 		return nil
 	}
-	sum := sha256.Sum256(plain)
+	sum := sha512.Sum512(plain)
 	if hex.EncodeToString(sum[:]) != want {
 		return fmt.Errorf("this file doesn't match the note, so it wasn't saved")
 	}

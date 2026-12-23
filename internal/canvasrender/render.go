@@ -72,8 +72,8 @@ var (
 type RefText func(kind, id string) (title, status string)
 
 // ImageData fetches an uploaded image's plain bytes, checked against its
-// sha256. A nil func, or an error, draws the image as a box of its size.
-type ImageData func(attachmentID, sha256 string) ([]byte, error)
+// sha512. A nil func, or an error, draws the image as a box of its size.
+type ImageData func(attachmentID, sha512 string) ([]byte, error)
 
 // Options control one render.
 type Options struct {
@@ -255,7 +255,7 @@ func (r *renderer) text(el Element, data map[string]any, t xform) {
 func (r *renderer) image(el Element, data map[string]any, t xform) {
 	var src image.Image
 	if r.opt.Image != nil {
-		if raw, err := r.opt.Image(data["attachmentId"].(string), data["sha256"].(string)); err == nil {
+		if raw, err := r.opt.Image(data["attachmentId"].(string), data["sha512"].(string)); err == nil {
 			src, _, _ = image.Decode(bytes.NewReader(raw))
 		}
 	}

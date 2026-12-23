@@ -132,6 +132,8 @@ quillink vault export <id> --out note.md      # a canvas: --out board.png
 
 The server checks only a verifier derived from the master password and the Vault Secret Key (a separate key from a Zero-Knowledge account's own) and returns the wrapped Vault key; the key is unwrapped and used on this device (`/v1/vault/*`, scope `vault:read`, read-only). In the interactive session the key stays in memory until 15 minutes idle, `vault lock` / `lock`, or exit; a one-off command asks each time. Vault notes' attachments download decrypted too. Neither is ever accepted as a flag value or env var.
 
+Forgot the password or Secret Key? Use a recovery code on the Quillink website or desktop app; recovery never runs in a terminal (a new Secret Key and codes would end up in history and logs). A deleted Vault can be restored from the app's Vault settings for 30 days; until then `vault unlock` says so.
+
 ### Zero-Knowledge accounts
 
 Everything that reads content decrypts on this device with the account key (Passphrase + Secret Key, asked once per session). Where the server can't help because it only holds ciphertext, the CLI reads the account's notes and works it out locally: `tag list`/`tag show`, `note list --tags`, `note export` (same Markdown/NDJSON as the server's export, via `internal/notemd`, a mirror of the backend's `note_export.py`), graph/backlink titles and `note related` (the server's scoring, mirrored). Those scans stop at 5,000 notes and say so. Writes are encrypted here too: `note create`/`update`, `task create`/`update` and `folder create`/`update` seal titles, content, tags and names (envelope v2, the web's format) before sending, and the server refuses plain text from a Zero-Knowledge account. Changing only some fields of an item needs the existing ones to decrypt on this device; otherwise the CLI refuses rather than mixing keys. Zero-Knowledge tasks can't have due dates or categories. `quillink login` and write tokens work for Zero-Knowledge accounts; `note search` stays unavailable.
@@ -145,6 +147,10 @@ export QUILLINK_API_BASE=http://localhost:8000   # local backend, no Firebase Ho
 ```
 
 Defaults to `https://note-taking-app-prod.web.app`. The API base must be `https://`; plain `http://` is accepted only for `localhost` / `127.0.0.1` (the CLI refuses to send a token, or receive one at login, in clear text). Release binaries are built with the **prod** OAuth `client_id` baked in (see `.goreleaser.yaml`), so `quillink login` against a non-prod `--api-base` also needs a matching `--client-id` (or `QUILLINK_CLIENT_ID`) registered in that environment.
+
+### Post-quantum TLS
+
+Requests to Quillink's own hosts use TLS 1.3 only, with only the hybrid post-quantum key exchanges (`SecP384r1MLKEM1024`, `X25519MLKEM768`), so traffic recorded today can't be decrypted later by a quantum computer (`internal/client/pqtls.go`). Other hosts, such as a local backend, keep Go's defaults. The rule switches itself off after the date in `hybridTLSRequiredUntil`, so an old release fails open instead of breaking if the servers ever change; each release moves it about a year out. `QUILLINK_ALLOW_CLASSICAL_TLS=1` turns it off for development (for example behind a local TLS proxy). A network that inspects TLS traffic can't complete these connections.
 
 ### Workspaces (multiple environments/accounts)
 

@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/client"
@@ -76,5 +77,16 @@ func TestSessionKeyWipe(t *testing.T) {
 	}
 	if vaultSession.get("me") != nil {
 		t.Fatal("key survived wipe")
+	}
+}
+
+func TestVaultMissingErrorSaysWhereToRestore(t *testing.T) {
+	if got := vaultMissingError(nil).Error(); !strings.Contains(got, "isn't set up") {
+		t.Fatalf("no Vault: %q", got)
+	}
+	until := "2027-01-20T10:00:00Z"
+	got := vaultMissingError(&until).Error()
+	if !strings.Contains(got, "was deleted") || !strings.Contains(got, "2027") || !strings.Contains(got, "restore it in the Quillink app") {
+		t.Fatalf("deleted Vault: %q", got)
 	}
 }

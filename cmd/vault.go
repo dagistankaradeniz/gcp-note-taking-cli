@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/canvasrender"
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/client"
@@ -101,7 +102,7 @@ func resolveVaultKey(c *client.Client) ([]byte, error) {
 		return nil, err
 	}
 	if !status.IsSetup || status.KdfAlgorithm == nil || status.Salt == nil {
-		return nil, fmt.Errorf("your Vault isn't set up; set it up in the app first")
+		return nil, vaultMissingError(status.DeletedUntil)
 	}
 	params := zkcrypto.KdfParams{Algorithm: *status.KdfAlgorithm, Salt: *status.Salt}
 	if status.KdfIterations != nil {
@@ -264,9 +265,11 @@ func openVault() (*client.Client, *vaultContents, error) {
 var vaultUnlockCmd = &cobra.Command{
 	Use:   "unlock",
 	Short: "Unlock the Vault for this session",
-	Long: `Asks for the Vault master password and keeps the Vault key in memory for
-this interactive session (15 min idle, ` + "`lock`" + ` or exit clear it). Outside the
-session it only checks the password.`,
+	Long: `Asks for the Vault master password and the Vault Secret Key, and keeps the
+Vault key in memory for this interactive session (15 min idle, ` + "`lock`" + ` or exit
+clear it). Outside the session it only checks them. --remember-secret-key
+keeps the Secret Key in this system's credential store; forgot either? Use a
+recovery code on the Quillink website or desktop app.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if _, err := resolveVaultKey(newClient()); err != nil {
 			return err
@@ -441,4 +444,17 @@ func init() {
 	vaultExportCmd.Flags().BoolVar(&vaultExportForce, "force", false, "overwrite an existing file")
 	vaultCmd.AddCommand(vaultUnlockCmd, vaultLockCmd, vaultListCmd, vaultGetCmd, vaultExportCmd)
 	rootCmd.AddCommand(vaultCmd)
+}
+
+// vaultMissingError: no Vault to unlock. A deleted one can still be
+// restored for a while, in the app only (like every recovery step).
+func vaultMissingError(deletedUntil *string) error {
+	if deletedUntil == nil || *deletedUntil == "" {
+		return fmt.Errorf("your Vault isn't set up; set it up in the app first")
+	}
+	until := *deletedUntil
+	if t, err := time.Parse(time.RFC3339Nano, until); err == nil {
+		until = t.Local().Format("2 Jan 2006")
+	}
+	return fmt.Errorf("your Vault was deleted; you can restore it in the Quillink app (Vault settings) until %s", until)
 }

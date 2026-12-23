@@ -45,7 +45,15 @@ type APIError struct {
 	RawBody string
 }
 
+// folderLockedDetail: the API's 423 for an item inside a password-locked
+// folder (backend app/services/folder_locks.py). Locked folders open only
+// in the app, so the message says where to go.
+const folderLockedDetail = "folder_locked"
+
 func (e *APIError) Error() string {
+	if e.Status == http.StatusLocked && e.Detail == folderLockedDetail {
+		return "this is in a locked folder: unlock the folder in the Quillink app, or move the item out of it"
+	}
 	if e.Detail != "" {
 		return fmt.Sprintf("%s: %s", e.Title, e.Detail)
 	}

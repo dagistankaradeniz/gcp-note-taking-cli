@@ -129,8 +129,8 @@
     },
     {
       "name": "uploaded image keeps its attachment id, mime type and hash",
-      "input": {"id": "att1", "type": "image", "x": 0, "y": 0, "w": 64, "h": 64, "rotation": 0, "style": {}, "data": {"attachmentId": "Att_1-x", "mimeType": "image/png", "sha256": "abababababababababababababababababababababababababababababababab", "dataUrl": "data:image/png;base64,iVBORw0KGgo="}},
-      "expected": {"id": "att1", "type": "image", "x": 0, "y": 0, "w": 64, "h": 64, "rotation": 0, "style": {}, "data": {"attachmentId": "Att_1-x", "mimeType": "image/png", "sha256": "abababababababababababababababababababababababababababababababab"}}
+      "input": {"id": "att1", "type": "image", "x": 0, "y": 0, "w": 64, "h": 64, "rotation": 0, "style": {}, "data": {"attachmentId": "Att_1-x", "mimeType": "image/png", "sha512": "abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab", "dataUrl": "data:image/png;base64,iVBORw0KGgo="}},
+      "expected": {"id": "att1", "type": "image", "x": 0, "y": 0, "w": 64, "h": 64, "rotation": 0, "style": {}, "data": {"attachmentId": "Att_1-x", "mimeType": "image/png", "sha512": "abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab"}}
     },
     {
       "name": "uploaded image without a hash is dropped",
@@ -139,22 +139,22 @@
     },
     {
       "name": "uploaded image with a malformed hash is dropped",
-      "input": {"id": "att3", "type": "image", "x": 0, "y": 0, "w": 64, "h": 64, "rotation": 0, "style": {}, "data": {"attachmentId": "Att_3", "mimeType": "image/webp", "sha256": "ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB"}},
+      "input": {"id": "att3", "type": "image", "x": 0, "y": 0, "w": 64, "h": 64, "rotation": 0, "style": {}, "data": {"attachmentId": "Att_3", "mimeType": "image/webp", "sha512": "ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB"}},
       "expected": null
     },
     {
       "name": "uploaded image with a path-like id is dropped",
-      "input": {"id": "att4", "type": "image", "x": 0, "y": 0, "w": 64, "h": 64, "rotation": 0, "style": {}, "data": {"attachmentId": "../att", "mimeType": "image/png", "sha256": "abababababababababababababababababababababababababababababababab"}},
+      "input": {"id": "att4", "type": "image", "x": 0, "y": 0, "w": 64, "h": 64, "rotation": 0, "style": {}, "data": {"attachmentId": "../att", "mimeType": "image/png", "sha512": "abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab"}},
       "expected": null
     },
     {
       "name": "uploaded svg image is dropped",
-      "input": {"id": "att5", "type": "image", "x": 0, "y": 0, "w": 64, "h": 64, "rotation": 0, "style": {}, "data": {"attachmentId": "Att_4", "mimeType": "image/svg+xml", "sha256": "abababababababababababababababababababababababababababababababab"}},
+      "input": {"id": "att5", "type": "image", "x": 0, "y": 0, "w": 64, "h": 64, "rotation": 0, "style": {}, "data": {"attachmentId": "Att_4", "mimeType": "image/svg+xml", "sha512": "abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab"}},
       "expected": null
     },
     {
       "name": "uploaded image without a mime type is dropped",
-      "input": {"id": "att6", "type": "image", "x": 0, "y": 0, "w": 64, "h": 64, "rotation": 0, "style": {}, "data": {"attachmentId": "Att_5", "sha256": "abababababababababababababababababababababababababababababababab"}},
+      "input": {"id": "att6", "type": "image", "x": 0, "y": 0, "w": 64, "h": 64, "rotation": 0, "style": {}, "data": {"attachmentId": "Att_5", "sha512": "abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab"}},
       "expected": null
     },
     {

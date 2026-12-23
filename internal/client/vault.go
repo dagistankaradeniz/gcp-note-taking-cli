@@ -5,7 +5,9 @@ package client
 // ciphertext; the CLI decrypts them with the Vault key.
 
 type VaultStatusResponse struct {
-	IsSetup       bool    `json:"is_setup"`
+	IsSetup bool `json:"is_setup"`
+	// Set while a deleted Vault can still be restored (in the app).
+	DeletedUntil  *string `json:"deleted_until"`
 	VaultFolderID *string `json:"vault_folder_id"`
 	// The passphrase slot's KDF settings (VaultKdfParams).
 	KdfAlgorithm  *string `json:"kdf_algorithm"`

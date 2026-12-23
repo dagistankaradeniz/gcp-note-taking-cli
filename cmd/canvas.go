@@ -2,7 +2,7 @@ package cmd
 
 import (
 	"bytes"
-	"crypto/sha256"
+	"crypto/sha512"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -483,7 +483,7 @@ const canvasImageMaxBytes = 3 << 20
 // that can't be read is drawn as a box.
 func canvasImageLoader(c *client.Client, canvasID string, dek []byte) canvasrender.ImageData {
 	httpClient := &http.Client{Timeout: time.Minute}
-	return func(attachmentID, sha256Hex string) ([]byte, error) {
+	return func(attachmentID, sha512Hex string) ([]byte, error) {
 		var meta client.CanvasImageDownload
 		path := "/v1/canvases/" + url.PathEscape(canvasID) + "/images/" + url.PathEscape(attachmentID)
 		if err := c.Do("GET", path, nil, nil, &meta); err != nil {
@@ -525,8 +525,8 @@ func canvasImageLoader(c *client.Client, canvasID string, dek []byte) canvasrend
 			// a Zero-Knowledge account never stores plain images.
 			return nil, fmt.Errorf("image can't be read")
 		}
-		sum := sha256.Sum256(data)
-		if hex.EncodeToString(sum[:]) != sha256Hex {
+		sum := sha512.Sum512(data)
+		if hex.EncodeToString(sum[:]) != sha512Hex {
 			return nil, fmt.Errorf("image doesn't match the canvas")
 		}
 		return data, nil

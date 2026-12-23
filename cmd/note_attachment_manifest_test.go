@@ -1,17 +1,17 @@
 package cmd
 
 import (
-	"crypto/sha256"
+	"crypto/sha512"
 	"encoding/hex"
 	"testing"
 )
 
 func TestParseManifest(t *testing.T) {
-	good := `{"v":1,"files":{"a1":"` + hex.EncodeToString(make([]byte, 32)) + `"}}`
+	good := `{"v":2,"files":{"a1":"` + hex.EncodeToString(make([]byte, 64)) + `"}}`
 	if _, err := parseManifest(good); err != nil {
 		t.Fatalf("good manifest refused: %v", err)
 	}
-	for _, bad := range []string{`{}`, `{"v":2,"files":{}}`, `{"v":1}`, `{"v":1,"files":{"a1":"nothex"}}`, `not json`} {
+	for _, bad := range []string{`{}`, `{"v":1,"files":{}}`, `{"v":2}`, `{"v":2,"files":{"a1":"nothex"}}`, `not json`} {
 		if _, err := parseManifest(bad); err == nil {
 			t.Errorf("accepted %s", bad)
 		}
@@ -20,7 +20,7 @@ func TestParseManifest(t *testing.T) {
 
 func TestVerifyFile(t *testing.T) {
 	file := []byte("contract v2")
-	sum := sha256.Sum256(file)
+	sum := sha512.Sum512(file)
 	m := attachmentManifest{V: 1, Files: map[string]string{"a1": hex.EncodeToString(sum[:])}}
 	if err := verifyFile(m, "a1", file); err != nil {
 		t.Fatalf("matching file refused: %v", err)

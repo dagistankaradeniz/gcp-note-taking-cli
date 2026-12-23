@@ -42,7 +42,7 @@ var (
 	shapeKinds     = map[string]bool{"rectangle": true, "ellipse": true, "line": true}
 	idPattern      = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 	colorPattern   = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
-	sha256Pattern  = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	sha512Pattern  = regexp.MustCompile(`^[0-9a-f]{128}$`)
 	imageMimeTypes = []string{"image/png", "image/jpeg", "image/webp"}
 )
 
@@ -180,17 +180,17 @@ func normalizedData(typ string, in map[string]any) map[string]any {
 	case "image":
 		// An uploaded image (CANVAS_IMAGE_ATTACHMENTS_PLAN.md): only the id
 		// of one of the canvas's attachments, never a URL, plus the plain
-		// image's SHA-256 (required), checked after download. Inline (data
+		// image's SHA-512 (required), checked after download. Inline (data
 		// URL) images are never stored.
 		id, _ := in["attachmentId"].(string)
 		mime, _ := in["mimeType"].(string)
-		sha, _ := in["sha256"].(string)
-		if !idPattern.MatchString(id) || !isImageMime(mime) || !sha256Pattern.MatchString(sha) {
+		sha, _ := in["sha512"].(string)
+		if !idPattern.MatchString(id) || !isImageMime(mime) || !sha512Pattern.MatchString(sha) {
 			return nil
 		}
 		out["attachmentId"] = id
 		out["mimeType"] = mime
-		out["sha256"] = sha
+		out["sha512"] = sha
 	case "note_ref", "task_ref":
 		key := "note_id"
 		if typ == "task_ref" {

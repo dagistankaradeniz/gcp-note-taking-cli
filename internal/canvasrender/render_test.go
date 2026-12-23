@@ -75,7 +75,7 @@ func TestRenderEmpty(t *testing.T) {
 func TestRenderAllElementTypes(t *testing.T) {
 	// A 1×1 red PNG.
 	png, _ := base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==")
-	sha := strings.Repeat("ab", 32)
+	sha := strings.Repeat("ab", 64)
 	els := elements(t,
 		map[string]any{"id": "t", "type": "text", "x": 0.0, "y": 0.0, "w": 120.0, "h": 40.0,
 			"data": map[string]any{"text": "Hello wörld, wrapping text", "color": "#112233"}},
@@ -96,7 +96,7 @@ func TestRenderAllElementTypes(t *testing.T) {
 		map[string]any{"id": "d", "type": "ink", "x": 180.0, "y": 100.0, "w": 1.0, "h": 1.0,
 			"data": map[string]any{"points": []any{map[string]any{"x": 0.0, "y": 0.0}}}},
 		map[string]any{"id": "i", "type": "image", "x": 0.0, "y": 160.0, "w": 40.0, "h": 20.0,
-			"data": map[string]any{"attachmentId": "img1", "mimeType": "image/png", "sha256": sha}},
+			"data": map[string]any{"attachmentId": "img1", "mimeType": "image/png", "sha512": sha}},
 		map[string]any{"id": "n", "type": "note_ref", "x": 60.0, "y": 160.0, "w": 180.0, "h": 56.0,
 			"data": map[string]any{"note_id": "note1"}},
 		map[string]any{"id": "q", "type": "task_ref", "x": 60.0, "y": 230.0, "w": 120.0, "h": 56.0,
@@ -166,7 +166,7 @@ func TestParseColor(t *testing.T) {
 
 func TestImageThatCantBeLoadedIsABox(t *testing.T) {
 	els := elements(t, map[string]any{"id": "i", "type": "image", "x": 0.0, "y": 0.0, "w": 40.0, "h": 20.0,
-		"data": map[string]any{"attachmentId": "img1", "mimeType": "image/png", "sha256": strings.Repeat("ab", 32)}})
+		"data": map[string]any{"attachmentId": "img1", "mimeType": "image/png", "sha512": strings.Repeat("ab", 64)}})
 	img, err := Render(els, Options{Palette: LightPalette, Image: func(string, string) ([]byte, error) {
 		return nil, errors.New("mismatch")
 	}})
