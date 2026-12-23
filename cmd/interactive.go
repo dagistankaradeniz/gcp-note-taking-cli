@@ -144,6 +144,9 @@ type sessionOptions struct {
 	dark          bool
 	history       []string
 	onHistory     func(string)
+	wheelStep     int
+	restore       []string
+	onTranscript  func([]string)
 }
 
 // runSession is the session itself, the same on a real terminal and in
@@ -190,6 +193,10 @@ func runSession(o sessionOptions) error {
 		Output:       o.output,
 		Width:        o.width,
 		Height:       o.height,
+		WheelStep:    o.wheelStep,
+		Restore:      o.restore,
+		OnTranscript: o.onTranscript,
+		Keep:         keepableLine,
 	})
 }
 

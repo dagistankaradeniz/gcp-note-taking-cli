@@ -70,24 +70,62 @@ type copiedMsg struct {
 // carries on the line before it, so copying can join them up again; heads
 // are the rows where a typed command starts.
 func wrapRows(lines []string, w int) (rows []string, cont []bool, heads []int) {
+	return wrapRowsCached(lines, w, nil)
+}
+
+// wrapCache remembers how lines were wrapped at one width: output that
+// grows (a command streaming) then only wraps its new lines, not the
+// whole history again.
+type wrapCache struct {
+	width int
+	rows  map[string][]string
+}
+
+// wrapLimit bounds the cache: past it, it starts over.
+const wrapLimit = 4 * maxLines
+
+func (c *wrapCache) get(l string, w int) []string {
+	if c == nil {
+		return wrapLine(l, w)
+	}
+	if c.width != w || len(c.rows) > wrapLimit {
+		c.width, c.rows = w, map[string][]string{}
+	}
+	if r, ok := c.rows[l]; ok {
+		return r
+	}
+	r := wrapLine(l, w)
+	c.rows[l] = r
+	return r
+}
+
+func wrapRowsCached(lines []string, w int, cache *wrapCache) (rows []string, cont []bool, heads []int) {
 	for _, l := range lines {
 		l = strings.ReplaceAll(l, "\r", "") // the viewport would split on it
 		if rest, ok := strings.CutPrefix(l, typed); ok {
 			l = rest
 			heads = append(heads, len(rows))
 		}
-		lw := ansi.StringWidth(l)
-		if lw <= w {
-			rows, cont = append(rows, l), append(cont, false)
-			continue
-		}
-		for c := 0; c < lw; {
-			n := breakAt(l, c, w, lw)
-			rows, cont = append(rows, ansi.Cut(l, c, c+n)), append(cont, c > 0)
-			c += n
+		for i, r := range cache.get(l, w) {
+			rows, cont = append(rows, r), append(cont, i > 0)
 		}
 	}
 	return rows, cont, heads
+}
+
+// wrapLine is one line's rows at width w.
+func wrapLine(l string, w int) []string {
+	lw := ansi.StringWidth(l)
+	if lw <= w {
+		return []string{l}
+	}
+	var rows []string
+	for c := 0; c < lw; {
+		n := breakAt(l, c, w, lw)
+		rows = append(rows, ansi.Cut(l, c, c+n))
+		c += n
+	}
+	return rows
 }
 
 // breakAt is how many columns of l, from column c, go on one row of w:

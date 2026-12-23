@@ -12,13 +12,13 @@ import (
 	"image/color"
 	"io"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"charm.land/bubbles/v2/textinput"
-	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -102,7 +102,25 @@ type Host struct {
 	// for a terminal the session can't ask (the web terminal). Resize
 	// tells it of later changes.
 	Width, Height int
+	// WheelStep is how many rows one wheel event scrolls the pane (3 when
+	// 0). A terminal sends one event per notch of a mouse wheel; the web
+	// terminal sends one per row the trackpad moved, so it scrolls by 1
+	// and follows the fingers, momentum and all.
+	WheelStep int
+	// Restore is output to start with, under the banner: what the web
+	// terminal kept of this tab before the page reloaded (OnTranscript).
+	Restore []string
+	// OnTranscript, when set, gets the output that may be kept after each
+	// command, and after the output is cleared or wiped: the web terminal
+	// saves it so a reload brings the tab back as it was. Keep decides,
+	// per command line, whether its output may be kept; one that may not
+	// (decrypted or secret content) is kept as its command line and a note.
+	OnTranscript func(lines []string)
+	Keep         func(line string) bool
 }
+
+// notKept stands in for output a reload doesn't bring back.
+const notKept = "(not kept after a reload: it may show decrypted or secret content)"
 
 // ErrInterrupted is returned by Run when the user pressed Ctrl+C twice
 // while a command was still running.
@@ -186,13 +204,17 @@ type model struct {
 	host    Host
 	input   textinput.Model
 	secret  textinput.Model
-	out     viewport.Model
+	out     scroller
 	lines   []string // output so far, oldest first
 	gen     int      // counts add calls: lines can change at a constant length
 	rows    []string // what the pane shows: everything wrapped to its width
 	cont    []bool   // rows[i] carries on the line of rows[i-1]
 	heads   []int    // the rows holding a typed command, ascending
 	shown   paneKey  // what rows was built from
+	kept    []string // the transcript a reload brings back (Host.OnTranscript)
+	from    int      // where the running command's lines start in lines; -1: none
+	wraps   *wrapCache
+	linked  linkCache
 	intro   []string // banner frames; nil once cleared
 	introAt int
 	follow  bool // keep the pane scrolled to the newest output
@@ -286,13 +308,15 @@ func newModel(h Host) model {
 	sec.EchoMode = textinput.EchoPassword
 	sec.EchoCharacter = '•'
 	find := textinput.New()
-	out := viewport.New()
-	out.FillHeight = true
-	out.MouseWheelEnabled = true
 	// The pane scrolls with PgUp/PgDn and the wheel only: the arrow keys
 	// belong to the input (suggestions, history).
-	out.KeyMap = viewport.KeyMap{PageUp: out.KeyMap.PageUp, PageDown: out.KeyMap.PageDown}
-	return model{host: h, input: in, secret: sec, find: find, out: out, hist: -1, follow: true, width: ui.Width(), intro: h.IntroFrames, cache: map[string]cachedOutput{}}
+	out := newScroller()
+	if h.WheelStep > 0 {
+		out.wheel = h.WheelStep
+	}
+	m := model{host: h, input: in, secret: sec, find: find, out: out, hist: -1, follow: true, width: ui.Width(), intro: h.IntroFrames, cache: map[string]cachedOutput{}, wraps: &wrapCache{}, linked: linkCache{}, from: -1}
+	m.restored(h.Restore)
+	return m
 }
 
 func (m model) animating() bool { return m.introAt < len(m.intro)-1 }
@@ -301,12 +325,55 @@ func (m model) introTick() tea.Cmd {
 	return tea.Tick(max(m.host.IntroEvery, time.Millisecond), func(time.Time) tea.Msg { return introMsg{} })
 }
 
+// restored starts the pane with what a reload kept, and a note saying so.
+func (m *model) restored(lines []string) {
+	if len(lines) == 0 {
+		return
+	}
+	m.kept = slices.Clone(lines)
+	m.lines = append(slices.Clone(lines), ui.Render(ui.Fg(ui.Muted, "↻ Restored after the page reloaded: the CLI started again, with this tab's output and history. Anything unlocked is locked.", false)))
+	m.gen++
+}
+
+// keepBlock adds the command that just finished to the kept transcript,
+// or only its command line and a note when Keep says its output may not
+// be kept, and hands the transcript to the host.
+func (m *model) keepBlock(line string) {
+	if m.host.OnTranscript == nil {
+		return
+	}
+	if m.from >= 0 && m.from < len(m.lines) {
+		block := m.lines[m.from:]
+		if m.host.Keep == nil || m.host.Keep(line) {
+			m.kept = append(m.kept, block...)
+		} else {
+			m.kept = append(m.kept, block[0], ui.Render(ui.Fg(ui.Muted, notKept, false)), block[len(block)-1])
+		}
+	}
+	m.from = -1
+	if over := len(m.kept) - maxLines; over > 0 {
+		m.kept = m.kept[over:]
+	}
+	m.host.OnTranscript(slices.Clone(m.kept))
+}
+
+// forget clears the kept transcript, with the output (clear, lock).
+func (m *model) forget() {
+	m.kept = nil
+	if m.host.OnTranscript != nil {
+		m.host.OnTranscript(nil)
+	}
+}
+
 // add appends output lines to the pane.
 func (m *model) add(text string) {
 	m.gen++
 	m.lines = append(m.lines, strings.Split(text, "\n")...)
 	if over := len(m.lines) - maxLines; over > 0 {
 		m.lines = m.lines[over:]
+		if m.from >= 0 {
+			m.from = max(m.from-over, 0)
+		}
 	}
 }
 
@@ -321,7 +388,7 @@ func (m *model) layout() {
 	if key != m.shown {
 		m.shown = key
 		m.pick = selection{}
-		m.rows, m.cont, m.heads = wrapRows(m.paneLines(w), w)
+		m.rows, m.cont, m.heads = wrapRowsCached(m.paneLines(w), w, m.wraps)
 		m.out.SetContentLines(m.rows)
 		if m.finding {
 			m.search()
@@ -462,6 +529,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case wipedMsg:
 		m.lines, m.partial, m.intro, m.introAt = nil, "", nil, 0
+		m.from = -1
+		m.forget()
 		m.stale, m.fresh = 0, ""
 		m.gen++
 		m.follow = true
@@ -509,10 +578,13 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.lines, m.intro, m.introAt = nil, nil, 0
 			m.lastEnd = time.Time{}
 			m.follow = true
+			m.from = -1
+			m.forget()
 		default:
 			m.lastErr = msg.outcome.Exit
 			m.add(divider + m.stamp())
 			m.remember(line, msg.outcome)
+			m.keepBlock(line)
 		}
 		if m.host.RefreshAfter != nil && m.host.RefreshAfter(line) {
 			clear(m.cache)
@@ -591,6 +663,7 @@ func (m model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 	}
 	if k == "ctrl+l" {
+		m.forget()
 		m.lines, m.intro, m.introAt, m.stale = nil, nil, 0, 0
 		m.lastEnd = time.Time{}
 		m.follow = true
@@ -700,6 +773,7 @@ func (m model) submit() (tea.Model, tea.Cmd) {
 		m.host.History.Add(line)
 	}
 	m.add(typed + ui.Render(prompt()+highlight(line, m.host.Classify)))
+	m.from = len(m.lines) - 1
 	m.showCached(line)
 	m.follow = true
 	m.running = line
@@ -813,7 +887,7 @@ func (m model) paneView() string {
 	rows := strings.Split(m.out.View(), "\n")
 	top := m.out.YOffset()
 	w := max(m.width, 20)
-	markLinks(rows)
+	markLinksCached(rows, m.linked)
 	m.markMatches(rows, top)
 	if m.pick.on {
 		for i := range rows {

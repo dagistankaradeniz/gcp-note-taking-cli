@@ -5,6 +5,7 @@
 // page -> worker  {type:"start", config, module?} | {type:"input", data}
 //                 | {type:"resize", cols, rows} | {type:"token", token}
 // worker -> page  {type:"output", data} | {type:"history", line}
+//                 | {type:"transcript", lines}
 //                 | {type:"download", name, data} | {type:"open", url}
 //                 | {type:"end", reason} | {type:"error", message}
 //
@@ -67,6 +68,11 @@ globalThis.quillinkHost = {
   open(url) {
     postMessage({ type: "open", url: String(url) });
   },
+  // What may be kept of the output across a page reload (the session
+  // leaves out anything that may show decrypted or secret content).
+  transcript(lines) {
+    postMessage({ type: "transcript", lines: Array.from(lines, String) });
+  },
   history(line) {
     postMessage({ type: "history", line: String(line) });
   },
@@ -89,6 +95,7 @@ async function start(config, module) {
     rows: config.rows,
     dark: !!config.dark,
     history: Array.isArray(config.history) ? config.history.map(String) : [],
+    transcript: Array.isArray(config.transcript) ? config.transcript.map(String) : [],
   };
   const go = new Go();
   // What a real terminal would tell the CLI: colours like iTerm2 or

@@ -88,15 +88,34 @@ func (m model) opened(msg openMsg) (tea.Model, tea.Cmd) {
 
 // markLinks underlines the links on the visible rows.
 func markLinks(rows []string) {
+	markLinksCached(rows, nil)
+}
+
+// linkCache remembers rows with their links marked: the pane draws the
+// same rows frame after frame while it scrolls.
+type linkCache map[string]string
+
+// linkLimit bounds the cache; past it, it starts over.
+const linkLimit = 4096
+
+func markLinksCached(rows []string, cache linkCache) {
 	for i, row := range rows {
-		plain := ansi.Strip(row)
-		if !strings.Contains(plain, "http") {
+		if marked, ok := cache[row]; ok {
+			rows[i] = marked
 			continue
 		}
-		found := links(plain)
-		for j := len(found) - 1; j >= 0; j-- {
-			from := ansi.StringWidth(plain[:found[j][0]])
-			rows[i] = mark(rows[i], from, from+ansi.StringWidth(plain[found[j][0]:found[j][1]]), underline)
+		if plain := ansi.Strip(row); strings.Contains(plain, "http") {
+			found := links(plain)
+			for j := len(found) - 1; j >= 0; j-- {
+				from := ansi.StringWidth(plain[:found[j][0]])
+				rows[i] = mark(rows[i], from, from+ansi.StringWidth(plain[found[j][0]:found[j][1]]), underline)
+			}
+		}
+		if cache != nil {
+			if len(cache) >= linkLimit {
+				clear(cache)
+			}
+			cache[row] = rows[i] // rows with no link too: no scan next time
 		}
 	}
 }

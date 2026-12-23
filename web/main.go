@@ -33,6 +33,18 @@ func bytesFromJS(v js.Value) []byte {
 	return b
 }
 
+// stringsFromJS reads a JS array of strings (nil when it isn't one).
+func stringsFromJS(v js.Value) []string {
+	if !v.Truthy() || !js.Global().Get("Array").Call("isArray", v).Bool() {
+		return nil
+	}
+	out := make([]string, v.Length())
+	for i := range out {
+		out[i] = v.Index(i).String()
+	}
+	return out
+}
+
 // terminal is what the session draws: straight to the tab's xterm.js.
 type terminal struct{}
 
@@ -55,12 +67,8 @@ func (page) Download(name string, data []byte) error {
 
 func main() {
 	cfg := js.Global().Get("quillinkConfig")
-	var history []string
-	if h := cfg.Get("history"); h.Truthy() {
-		for i := 0; i < h.Length(); i++ {
-			history = append(history, h.Index(i).String())
-		}
-	}
+	history := stringsFromJS(cfg.Get("history"))
+	transcript := stringsFromJS(cfg.Get("transcript"))
 
 	// Keys typed in the tab, in order; written off the JS callback so a
 	// busy session never blocks the page.
@@ -85,17 +93,25 @@ func main() {
 	err := cmd.RunWeb(cmd.WebOptions{
 		Token:      func() string { return host.Call("token").String() },
 		APIBase:    cfg.Get("apiBase").String(),
-		Production: cfg.Get("production").Bool(),
+		Production: cfg.Get("production").Truthy(),
 		Input:      in,
 		Output:     terminal{},
 		Width:      cfg.Get("cols").Int(),
 		Height:     cfg.Get("rows").Int(),
-		Dark:       cfg.Get("dark").Bool(),
+		Dark:       cfg.Get("dark").Truthy(),
 		History:    history,
 		OnHistory:  func(line string) { host.Call("history", line) },
-		Host:       page{},
-		Open:       func(url string) error { host.Call("open", url); return nil },
-		End:        end,
+		Transcript: transcript,
+		OnTranscript: func(lines []string) {
+			a := make([]any, len(lines))
+			for i, l := range lines {
+				a[i] = l
+			}
+			host.Call("transcript", js.ValueOf(a))
+		},
+		Host: page{},
+		Open: func(url string) error { host.Call("open", url); return nil },
+		End:  end,
 	})
 	if err != nil {
 		host.Call("error", err.Error())

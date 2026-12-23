@@ -239,6 +239,33 @@ func cacheableLine(line string) bool {
 	return !anyUnlocked()
 }
 
+// keepableLine says whether line's output may outlive the session (the
+// web terminal keeps it across a page reload, in the browser's session
+// storage). Not when anything is unlocked (it may show decrypted
+// content), nor for commands that unlock, sign in or show the Vault's or
+// Zero-Knowledge setup (keys, recovery details), nor with a secret flag.
+func keepableLine(line string) bool {
+	args, err := shell.Split(line)
+	if err != nil || shell.HasSecretFlag(args) || anyUnlocked() {
+		return false
+	}
+	if len(args) > 0 && args[0] == rootCmd.Name() {
+		args = args[1:]
+	}
+	if len(args) > 0 {
+		switch args[0] {
+		case "vault", "zk", "login":
+			return false
+		}
+	}
+	for _, a := range args {
+		if a == "unlock" {
+			return false
+		}
+	}
+	return true
+}
+
 // anyUnlocked reports whether a Zero-Knowledge or Vault key is in memory.
 func anyUnlocked() bool {
 	owner := zkSessionOwner()

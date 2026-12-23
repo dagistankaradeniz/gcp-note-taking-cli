@@ -44,7 +44,11 @@ type WebOptions struct {
 	// hears new ones.
 	History   []string
 	OnHistory func(line string)
-	Host      webio.Host
+	// Transcript is the tab's output kept from before a page reload;
+	// OnTranscript hears what may be kept now (see keepableLine).
+	Transcript   []string
+	OnTranscript func(lines []string)
+	Host         webio.Host
 	// Open opens a web link in a new browser tab.
 	Open func(url string) error
 	// End tells the page the session ended from inside (logout).
@@ -73,6 +77,10 @@ func RunWeb(o WebOptions) error {
 	err := runSession(sessionOptions{
 		input: o.Input, output: o.Output, width: o.Width, height: o.Height,
 		dark: o.Dark, history: o.History, onHistory: o.OnHistory,
+		// The page sends a wheel event per row scrolled (see the web
+		// terminal's wheel handler): one row each.
+		wheelStep: 1,
+		restore:   o.Transcript, onTranscript: o.OnTranscript,
 	})
 	if errors.Is(err, session.ErrInterrupted) {
 		return nil
