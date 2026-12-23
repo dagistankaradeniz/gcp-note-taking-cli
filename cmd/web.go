@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 
+	"github.com/charmbracelet/colorprofile"
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/browser"
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/client"
 	"github.com/dagistankaradeniz/gcp-note-taking-cli/internal/session"
@@ -60,8 +61,10 @@ func RunWeb(o WebOptions) error {
 	webMode = &o
 	webio.Set(o.Host)
 	browser.SetOpener(o.Open)
-	// The page's terminal is a terminal: command output keeps its colour.
+	// The page's terminal is a terminal (xterm.js, 24-bit colour), though
+	// stdout can't show it: command output and the session keep their colour.
 	style.TreatAsTerminal(os.Stdout, os.Stderr)
+	ui.SetProfile(colorprofile.TrueColor)
 	loginCmd.RunE = webLogin
 	logoutCmd.RunE = webLogout
 	for _, c := range append([]*cobra.Command{workspaceCmd}, workspaceCmd.Commands()...) {

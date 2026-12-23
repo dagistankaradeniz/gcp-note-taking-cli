@@ -1137,13 +1137,21 @@ func Run(h Host) error {
 	if h.Output != nil {
 		out = h.Output
 	}
-	p := tea.NewProgram(m, tea.WithOutput(out), tea.WithInput(in))
+	opts := []tea.ProgramOption{tea.WithOutput(out), tea.WithInput(in)}
+	// Output that isn't a terminal (the web terminal's page) can't be
+	// detected: use the colours the host says it has, not none.
+	if h.Output != nil {
+		opts = append(opts, tea.WithColorProfile(ui.Profile()))
+	}
+	// A size the host knows (no terminal to ask) is the first frame's:
+	// sent later, it would race the 80x24 bubbletea starts with.
+	if h.Width > 0 && h.Height > 0 {
+		opts = append(opts, tea.WithWindowSize(h.Width, h.Height))
+	}
+	p := tea.NewProgram(m, opts...)
 	activeMu.Lock()
 	active = p
 	activeMu.Unlock()
-	if h.Width > 0 && h.Height > 0 {
-		go p.Send(tea.WindowSizeMsg{Width: h.Width, Height: h.Height})
-	}
 	progress.SetSink(Sink{})
 	defer func() {
 		progress.SetSink(nil)

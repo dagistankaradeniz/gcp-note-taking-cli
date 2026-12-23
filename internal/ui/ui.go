@@ -101,6 +101,13 @@ func detectDark() bool {
 	return lipgloss.HasDarkBackground(os.Stdin, os.Stdout)
 }
 
+// Profile is the colour support in use.
+func Profile() colorprofile.Profile { return profile }
+
+// SetProfile sets the colour support, for a terminal that can't be
+// detected from stdout (the web terminal's page).
+func SetProfile(p colorprofile.Profile) { profile = p }
+
 // Render converts styled text to what the terminal supports (fewer
 // colours, or none).
 func Render(s string) string {

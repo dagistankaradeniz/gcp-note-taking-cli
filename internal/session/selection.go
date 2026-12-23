@@ -81,11 +81,33 @@ func wrapRows(lines []string, w int) (rows []string, cont []bool, heads []int) {
 			rows, cont = append(rows, l), append(cont, false)
 			continue
 		}
-		for c := 0; c < lw; c += w {
-			rows, cont = append(rows, ansi.Cut(l, c, c+w)), append(cont, c > 0)
+		for c := 0; c < lw; {
+			n := breakAt(l, c, w, lw)
+			rows, cont = append(rows, ansi.Cut(l, c, c+n)), append(cont, c > 0)
+			c += n
 		}
 	}
 	return rows, cont, heads
+}
+
+// breakAt is how many columns of l, from column c, go on one row of w:
+// up to and including the last space, so words aren't cut in two, unless
+// that space is in the row's first half (a long word or a table row is
+// cut at w instead). The space stays at the row's end, so a copy of the
+// wrapped line puts the words back together as they were.
+func breakAt(l string, c, w, lw int) int {
+	if c+w >= lw {
+		return lw - c
+	}
+	seg := ansi.Strip(ansi.Cut(l, c, c+w))
+	i := strings.LastIndexByte(seg, ' ')
+	if i < 0 {
+		return w
+	}
+	if n := ansi.StringWidth(seg[:i+1]); n > w/2 {
+		return n
+	}
+	return w
 }
 
 // cell is the content cell under a window position, clamped to the pane
